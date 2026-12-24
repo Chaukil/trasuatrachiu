@@ -1,0 +1,32 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /drinkRooms/{roomId} {
+      function validOrder() {
+        let order = request.resource.data;
+        return roomId.matches('^[0-9a-f-]{36}$')
+          && order.keys().hasOnly(['shopId', 'round', 'capacity', 'closed', 'entries'])
+          && order.shopId is string && order.shopId.size() <= 80
+          && order.round is string && order.round.size() <= 36
+          && order.capacity is int && order.capacity >= 1 && order.capacity <= 40
+          && order.closed is bool && order.entries is map
+          && order.entries.size() <= order.capacity;
+      }
+      allow get: if request.auth != null && roomId.matches('^[0-9a-f-]{36}$');
+      allow create, update: if request.auth != null && validOrder();
+
+      match /photos/{photoId} {
+        function validPhoto() {
+          let photo = request.resource.data;
+          return photo.keys().hasOnly(['image', 'message', 'createdAt'])
+            && photo.image is string && photo.image.size() <= 180000
+            && photo.image.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$')
+            && photo.message is string && photo.message.size() <= 240
+            && photo.createdAt == request.time;
+        }
+        allow read: if request.auth != null && roomId.matches('^[0-9a-f-]{36}$');
+        allow create: if request.auth != null && roomId.matches('^[0-9a-f-]{36}$') && validPhoto();
+      }
+    }
+  }
+}

@@ -1,1268 +1,1002 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
-    import { getAuth, onAuthStateChanged, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
-    import {
-      getFirestore, collection, doc, getDoc, getDocs, limit, onSnapshot,
-      orderBy, query, runTransaction, serverTimestamp, setDoc, updateDoc,
-      writeBatch
-    } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+// Giá trong bảng Trần Ân tính theo nghìn đồng. Các giá sau giá đầu là lựa chọn dung tích.
+const tranAnMenu = [
+  ["Chè ngon", [
+    ["che-thai", "Chè Thái Sầu Riêng", 30],
+    ["che-khuc-bach-mix", "Chè Khúc Bạch Mix Topping", 30],
+    ["che-khuc-bach-dua", "Chè Khúc Bạch Cốt Dừa", 25],
+    ["che-khuc-bach", "Chè Khúc Bạch", 25],
+    ["che-khoai-deo", "Chè Khoai Dẻo", 30],
+  ]],
+  ["Trà sữa", [
+    ["tra-sua-truyen-thong", "Trà Sữa Truyền Thống", 27, 45, 59],
+    ["tra-sua-khoai-mon", "Trà Sữa Khoai Môn", 27, 45, 59],
+    ["tra-sua-thai-xanh", "Trà Sữa Thái Xanh", 27, 45, 59],
+    ["tra-sua-thai-do", "Trà Sữa Thái Đỏ", 27, 45, 59],
+    ["tra-sua-olong", "Trà Sữa Olong", 27, 45, 59],
+    ["tra-sua-kem-trung", "Trà Sữa Kem Trứng", 27],
+    ["tra-sua-pho-mai-deo", "Trà Sữa Kem Phô Mai Dẻo", 27],
+    ["tra-sua-kem-cheese", "Trà Sữa Kem Cheese", 27],
+    ["tra-sua-mon-tuoi", "Trà Sữa Sốt Môn Tươi", 30],
+    ["tra-sua-sieu-pho-mai", "Trà Sữa Siêu Phô Mai", 35],
+    ["tra-sua-com-non", "Trà Sữa Cốm Non", 30],
+    ["olong-sen-kem-nhan", "Olong Sen Kem Nhãn", 40],
+  ]],
+  ["Tàu hũ", [
+    ["tau-hu-mix-sau", "Tàu Hũ Đặc Biệt Mix Sầu", 30],
+    ["tau-hu-dac-biet", "Tàu Hũ Đặc Biệt", 25],
+    ["tau-hu-sau-rieng", "Tàu Hũ Mix Sầu Riêng", 25],
+    ["tau-hu-mix", "Tàu Hũ Mix", 20],
+    ["tau-hu-dau-do", "Tàu Hũ Trân Châu Đậu Đỏ", 20],
+    ["tau-hu-khoai-mon", "Tàu Hũ Trân Châu Khoai Môn", 20],
+  ]],
+  ["Latte", [
+    ["matcha-latte", "Matcha Latte", 25],
+    ["khoai-mon-latte", "Khoai Môn Latte", 25],
+    ["cacao-latte", "Cacao Latte Việt Quất", 25],
+    ["sua-tuoi-duong-den", "Sữa Tươi Trân Châu Đường Đen", 25],
+  ]],
+  ["Sữa chua", [
+    ["sua-chua-dau", "Sữa Chua Dâu Tây", 25],
+    ["sua-chua-viet-quat", "Sữa Chua Việt Quất", 25],
+    ["sua-chua-dau-tam", "Sữa Chua Dâu Tằm", 25],
+    ["milo-dam", "Milo Dầm", 25],
+  ]],
+  ["Sinh tố theo mùa", [
+    ["sinh-to-dau", "Sinh Tố Dâu", 25],
+    ["sinh-to-mang-cau", "Sinh Tố Mãng Cầu", 25],
+    ["sinh-to-xoai", "Sinh Tố Xoài", 25],
+    ["sinh-to-bo", "Sinh Tố Bơ", 25],
+    ["sinh-to-sapo", "Sinh Tố Sapo", 25],
+  ]],
+  ["Trà trái cây", [
+    ["tra-sen-vang", "Trà Sen Vàng", 28],
+    ["tra-mang-cau", "Trà Mãng Cầu", 25, 35],
+    ["tra-nhiet-doi", "Trà Trái Cây Nhiệt Đới", 25, 35],
+    ["tra-dau-tay", "Trà Dâu Tây", 25, 35],
+    ["tra-dao", "Trà Đào", 23, 33],
+    ["tra-dau-tam", "Trà Dâu Tằm", 23, 33],
+    ["tra-dua-luoi", "Trà Dưa Lưới", 23, 33],
+  ]],
+  ["Nước dừa", [
+    ["dua-topping", "Dừa Size Đại Topping", 25],
+    ["dua-khuc-bach", "Dừa Size Đại Khúc Bạch", 30],
+    ["dua-hat-sen", "Dừa Hạt Sen", 25],
+  ]],
+  ["Nước ép", [
+    ["ep-tao", "Nước Ép Táo", 25],
+    ["ep-tao-thom", "Nước Ép Táo Thơm", 25],
+    ["ep-thom", "Nước Ép Thơm", 23],
+    ["ep-dua-hau", "Nước Ép Dưa Hấu", 20],
+    ["ep-ca-rot", "Nước Ép Cà Rốt", 20],
+    ["ep-cam", "Nước Ép Cam", 20],
+  ]],
+];
 
-    const firebaseConfig = {
-      apiKey: "AIzaSyBw_Boa0WHaI-w1vjC0SUyaP2M0dzN0QAg",
-      authDomain: "trasuatrachiu.firebaseapp.com",
-      projectId: "trasuatrachiu",
-      storageBucket: "trasuatrachiu.firebasestorage.app",
-      messagingSenderId: "768249740284",
-      appId: "1:768249740284:web:fc7219ce53fbe7e6a89079",
-      measurementId: "G-P8BGNRD8EJ"
-    };
+// Giá tính theo nghìn đồng. Cà phê có hai cột: pha phin và pha máy.
+const myCoffeeMenu = [
+  ["Trà", [
+    ["tra-tac", "Trà Tắc", 15],
+    ["tra-tac-thai-xanh", "Trà Tắc Thái Xanh", 15],
+    ["tra-chanh", "Trà Chanh", 15],
+    ["tra-sua-dai-loan", "Trà Sữa Đài Loan", 25],
+    ["tra-sen-vang", "Trà Sen Vàng", 25],
+    ["tra-dao", "Trà Đào", 20],
+    ["tra-dau-tam-dac-rim", "Trà Dâu Tằm Đác Rim", 25],
+    ["sua-tuoi-tran-chau-duong-den", "Sữa Tươi Trân Châu Đường Đen", 25],
+  ]],
+  ["Cacao", [
+    ["cacao-sua-da", "Cacao Sữa Đá", 17],
+    ["cacao-sua-nong", "Cacao Sữa Nóng", 20],
+    ["cacao-kem-muoi", "Cacao Kem Muối", 17],
+    ["cacao-suong-sao", "Cacao Sương Sáo", 25],
+    ["cacao-banh-plan", "Cacao Bánh Plan", 25],
+    ["cacao-sua-gau", "Cacao Sữa Gấu", 30],
+  ]],
+  ["Cà phê", [
+    ["ca-phe-den", "Cà Phê Đen", 15, 15],
+    ["ca-phe-sua", "Cà Phê Sữa", 16, 18],
+    ["ca-phe-muoi", "Cà Phê Muối", 17, 20],
+    ["bac-xiu", "Bạc Xỉu", 17, 20],
+    ["bac-xiu-muoi", "Bạc Xỉu Muối", 20, 25],
+    ["ca-phe-sua-tuoi-suong-sao", "Cà Phê Sữa Tươi Sương Sáo", 20, 25],
+    ["ca-phe-sua-gau", "Cà Phê Sữa Gấu", 30, 30],
+    ["phindi-hanh-nhan", "Phindi Hạnh Nhân", 27, null],
+  ]],
+  ["Matcha", [
+    ["matcha-latte", "Matcha Latte", 20],
+    ["matcha-kem-muoi", "Matcha Kem Muối", 20],
+    ["matcha-sua-gau", "Matcha Sữa Gấu", 30],
+    ["matcha-sua-chuoi", "Matcha Sữa Chuối", 30],
+  ]],
+  ["Rau má / Dừa", [
+    ["rau-ma-duong", "Rau Má Đường", 15],
+    ["rau-ma-sua", "Rau Má Sữa", 15],
+    ["dua-nguyen-chat", "Dừa Nguyên Chất", 20],
+    ["dua-tac", "Dừa Tắc", 20],
+    ["dua-hat-sen", "Dừa Hạt Sen", 20],
+    ["dua-hat-dac-rim-thom", "Dừa Hạt Đác Rim Thơm", 20],
+    ["rau-ma-dau-xanh", "Rau Má Đậu Xanh", 20],
+    ["rau-ma-dau-xanh-sua", "Rau Má Đậu Xanh Sữa", 20],
+  ]],
+  ["Sữa chua", [
+    ["sua-chua-da", "Sữa Chua Đá", 20],
+    ["sua-chua-hat-dac", "Sữa Chua Hạt Đác", 25],
+    ["sua-chua-sot-dao", "Sữa Chua Sốt Đào", 25],
+    ["sua-chua-sot-xoai", "Sữa Chua Sốt Xoài", 25],
+    ["sua-chua-dau-tam", "Sữa Chua Dâu Tằm", 25],
+  ]],
+  ["Nước ép", [
+    ["cam-ep", "Cam Ép", 15],
+    ["ep-cam-sua", "Ép Cam Sữa", 20],
+    ["ep-thom", "Ép Thơm", 25],
+    ["ep-tao", "Ép Táo", 25],
+    ["ep-oi", "Ép Ổi", 20],
+    ["ep-ca-rot", "Ép Cà Rốt", 20],
+  ]],
+];
 
-    const app = initializeApp(firebaseConfig);
-    const auth = getAuth(app);
-    const db = getFirestore(app);
-    const stateRef = doc(db, "app", "state");
-    const ordersRef = collection(db, "orders");
-    const requestsRef = collection(db, "adminRequests");
-    const $ = (id) => document.getElementById(id);
+const myCoffeeToppings = [
+  ["tran-chau-den", "Trân Châu Đen", 5],
+  ["tran-chau-trang", "Trân Châu Trắng", 5],
+  ["banh-plan", "Bánh Plan", 5],
+  ["hat-dac-rim-thom", "Hạt Đác Rim Thơm", 5],
+  ["suong-sao", "Sương Sáo", 5],
+  ["hat-sen", "Hạt Sen", 5],
+  ["dao-mieng", "Đào Miếng", 5],
+].map(([id, name, price]) => ({ id, name, price: price * 1000 }));
 
-    let currentUser = null;
-    let appState = null;
-    let activeOrder = null;
-    let activeOrderId = null;
-    let entries = [];
-    let history = [];
-    let requests = [];
-    let myRequest = null;
-    let stateUnsubscribe = null;
-    let activeOrderUnsubscribe = null;
-    let entriesUnsubscribe = null;
-    let historyUnsubscribe = null;
-    let requestsUnsubscribe = null;
-    let myRequestUnsubscribe = null;
-    let signInStarted = false;
-    let selectedShopId = "";
-    let editorShopId = null;
-    const orderCart = new Map();
-    let orderSubmitting = false;
-    const MAX_ORDER_QUANTITY = 50;
-    const bulkDrafts = new Map();
-    let bulkSaving = false;
-    const cancellingEntries = new Set();
-    let captureRendererPromise;
-    let summaryCapturing = false;
-    let voucherDraftKey = "";
-    let voucherSaving = false;
-    let voucherExpanded = false;
-    let voucherRoundId = null;
-    let paymentDraftKey = "";
-    let paymentImage = "";
-    let paymentSaving = false;
-    let paymentLoading = false;
-    let toastTimer;
-    try { $("name-input").value = localStorage.getItem("drink-order-name") || ""; } catch {}
-    $("save-name").addEventListener("click", () => {
-      if (!displayName()) return showToast("Hãy nhập tên của bạn.", true);
-      try { localStorage.setItem("drink-order-name", displayName()); showToast("Đã lưu tên."); }
-      catch { showToast("Trình duyệt không cho phép lưu tên.", true); }
-    });
-    function showToast(message, isError = false) {
-      const toast = $("toast");
-      toast.innerHTML = `<span class="toast-icon" aria-hidden="true">${isError ? "!" : "✓"}</span><div><strong>${isError ? "Cần kiểm tra một chút" : "Xong rồi nhé!"}</strong><p>${escapeHtml(message)}</p></div><button class="toast-close" type="button" aria-label="Đóng thông báo">×</button>`;
-      toast.querySelector("button").addEventListener("click", () => toast.classList.remove("show"));
-      toast.classList.toggle("error", isError);
-      toast.classList.add("show");
-      toast.hidePopover?.();
-      toast.showPopover?.();
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => toast.classList.remove("show"), 3600);
-    }
+// Giá Trà Sữa Ròm tính theo nghìn đồng. Đơn vị mặc định lấy theo nhóm món.
+const romMenu = [
+  ["Sữa chua", "Size M", [
+    ["sua-chua-dac-khom-chanh-day", "Sữa Chua Đác Rim Khóm Chanh Dây", 33],
+    ["sua-chua-dac-dau-tam", "Sữa Chua Đác Rim Dâu Tằm", 28],
+    ["sua-chua-thot-not-dau-tay", "Sữa Chua Thốt Nốt Rim Dâu Tây", 33],
+    ["sua-chua-dac-dau-tay", "Sữa Chua Đác Rim Dâu Tây", 33],
+    ["sua-chua-dau-say", "Sữa Chua Dâu Sấy Thăng Hoa", 33],
+    ["sua-chua-viet-quat", "Sữa Chua Việt Quất", 28],
+    ["sua-chua-bich", "Sữa Chua Bịch", 6, [["1 bịch", 6], ["1 chục (10 bịch)", 55]]],
+  ]],
+  ["Cà phê", "Size XS", [
+    ["ca-phe-da", "Cà Phê Đá", 14],
+    ["ca-phe-sua-da", "Cà Phê Sữa Đá", 17],
+    ["bac-xiu", "Bạc Xỉu", 20],
+  ]],
+  ["Sữa tươi", "", [
+    ["sua-tuoi-duong-den", "Sữa Tươi Trân Châu Đường Đen", 28, [["Size M", 28], ["Size L", 33]]],
+    ["sua-tuoi-duong-den-full", "Sữa Tươi Trân Châu Đường Đen Full Topping", 33, [["Size M", 33], ["Size L", 38]]],
+    ["matcha-latte", "Matcha Latte", 25],
+    ["sua-dau-kem-pho-mai", "Sữa Dâu Kem Phô Mai", 35],
+  ]],
+  ["Kem", "Size XS", [
+    ["kem-bo", "Kem Bơ", 35],
+  ]],
+  ["Soda", "", [
+    ["soda-dau", "Soda Dâu", 22],
+    ["soda-viet-quat", "Soda Việt Quất", 22],
+    ["soda-kiwi", "Soda Kiwi", 22],
+    ["soda-bac-ha", "Soda Bạc Hà", 22],
+    ["soda-blue", "Soda Blue", 22],
+  ]],
+  ["Sinh tố", "Size S", [
+    ["sinh-to-dau", "Sinh Tố Dâu Tây", 27],
+    ["sinh-to-bo", "Sinh Tố Bơ", 27],
+    ["sinh-to-mang-cau", "Sinh Tố Mãng Cầu", 27],
+    ["sinh-to-sapoche", "Sinh Tố Sapoche", 27],
+    ["bo-gia-dua-non", "Bơ Già Dừa Non", 35],
+  ]],
+  ["Chè", "Size S", [
+    ["che-bo", "Chè Bơ", 23],
+    ["che-thai-sau-rieng", "Chè Thái Sầu Riêng", 28],
+    ["che-thot-not-cu-nang", "Chè Thốt Nốt Dầm Củ Năng", 28],
+    ["che-dua-nuoc-cu-nang", "Chè Dừa Nước Dầm Củ Năng", 28],
+  ]],
+  ["Ăn vặt", "1 phần", [
+    ["banh-flan", "Bánh Flan", 5, [], "1 hũ"],
+    ["banh-flan-ca-phe-sua", "Bánh Flan Có Cà Phê + Sữa", 12],
+    ["banh-trang-tron", "Bánh Tráng Trộn", 22],
+    ["banh-trang-cuon-cam", "Bánh Tráng Cuộn Cam", 22],
+    ["banh-trang-cuon-trang", "Bánh Tráng Cuộn Trắng", 22],
+    ["banh-trang-phoi-suong-top-mo", "Bánh Tráng Phơi Sương Trộn Tóp Mỡ", 27],
+    ["banh-trang-cuon-top-mo", "Bánh Tráng Cuộn Trộn Tóp Mỡ", 27],
+    ["banh-trang-xi-ke", "Bánh Tráng Xì Ke", 10, [], "1 bịch"],
+    ["banh-trang-tac", "Bánh Tráng Tắc", 7, [], "1 bịch"],
+  ]],
+];
 
-    function showError(message) {
-      const banner = $("error-banner");
-      banner.textContent = message;
-      banner.classList.add("visible");
-    }
-
-    function clearError() {
-      $("error-banner").classList.remove("visible");
-    }
-
-    function errorMessage(error) {
-      const messages = {
-        "permission-denied": "Firebase từ chối quyền truy cập. Hãy bật đăng nhập ẩn danh và dán Firestore Rules vào Firebase Console.",
-        "unauthorized-domain": "Tên miền hiện tại chưa được cho phép trong Firebase Authentication.",
-        "unavailable": "Không kết nối được Firebase. Kiểm tra mạng rồi thử lại.",
-        "failed-precondition": "Firestore chưa được thiết lập đầy đủ. Kiểm tra database và cấu hình Firebase."
+const shops = [
+  {
+    id: "tran-an",
+    name: "Trà Sữa Trần Ân",
+    drinks: tranAnMenu.flatMap(([category, drinks]) => drinks.map(([id, name, ...prices]) => {
+      const sizes = category === "Trà sữa"
+        ? ["Size L · 700 ml", "Combo 1 · 1.000 ml", "Combo 2 · 1.300 ml"]
+        : ["Size L", "Upsize · 1,3 lít"];
+      return {
+        id, name, category, price: prices[0] * 1000, image: "./image/tran-an/" + id + ".jpg",
+        variants: prices.length > 1 ? prices.map((price, index) => ({
+          name: sizes[index], price: price * 1000,
+        })) : [],
       };
-      return messages[error?.code] || `Không thể hoàn tất thao tác: ${error?.message || "Lỗi không xác định"}`;
-    }
+    })),
+  },
+  {
+    id: "my-coffee",
+    name: "MY Coffee",
+    toppings: myCoffeeToppings,
+    drinks: myCoffeeMenu.flatMap(([category, drinks]) => drinks.map(([id, name, price, machinePrice]) => ({
+      id, name, category, price: price * 1000, image: "./image/my-coffee/" + id + ".jpg",
+      variants: category === "Cà phê" ? [
+        { name: "Pha phin", price: price * 1000 },
+        // Menu ghi “999” cho Phindi pha máy. Chờ quán xác nhận giá.
+        { name: "Pha máy", price: machinePrice === null ? null : machinePrice * 1000 },
+      ] : [],
+    }))),
+  },
+  {
+    id: "tra-sua-rom",
+    name: "Trà Sữa Ròm",
+    promotion: "Ưu đãi theo menu: mua 10 ly, tặng 1 lon nước ngọt.",
+    drinks: romMenu.flatMap(([category, defaultServing, drinks]) => drinks.map(([id, name, price, variants = [], serving = defaultServing]) => ({
+      id, name, category, price: price * 1000, image: "./image/tra-sua-rom/" + id + ".jpg",
+      serving: variants.length ? "" : serving,
+      variants: variants.map(([name, price]) => ({ name, price: price * 1000 })),
+    }))),
+  },
+];
 
-    function handleError(error) {
-      console.error(error);
-      showToast(errorMessage(error), true);
-    }
+async function connect(room, initial, receive, fail) {
+  const [
+    { initializeApp },
+    { getAuth, signInAnonymously },
+    { getFirestore, doc, onSnapshot, runTransaction, collection, addDoc, query, orderBy, limit, serverTimestamp },
+  ] = await Promise.all([
+    import("https://www.gstatic.com/firebasejs/12.7.0/firebase-app.js"),
+    import("https://www.gstatic.com/firebasejs/12.7.0/firebase-auth.js"),
+    import("https://www.gstatic.com/firebasejs/12.7.0/firebase-firestore.js"),
+  ]);
+  const app = initializeApp({
+    apiKey: "AIzaSyBw_Boa0WHaI-w1vjC0SUyaP2M0dzN0QAg",
+    authDomain: "trasuatrachiu.firebaseapp.com",
+    projectId: "trasuatrachiu",
+    storageBucket: "trasuatrachiu.firebasestorage.app",
+    messagingSenderId: "768249740284",
+    appId: "1:768249740284:web:fc7219ce53fbe7e6a89079",
+    measurementId: "G-P8BGNRD8EJ",
+  });
 
-    function escapeHtml(value) {
-      return String(value ?? "").replace(/[&<>"']/g, (char) => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-      })[char]);
-    }
 
-    function displayName() {
-      return $("name-input").value.trim();
-    }
-
-    function askDialog({ title, message, input = false, danger = false, confirmText = "Xác nhận" }) {
-      return new Promise(resolve => {
-        const dialog = $("action-dialog");
-        const previousFocus = document.activeElement;
-        $("action-title").textContent = title;
-        $("action-description").textContent = message;
-        $("action-icon").textContent = input ? "＋" : danger ? "!" : "✓";
-        dialog.classList.toggle("is-danger", danger);
-        $("action-field").hidden = !input;
-        $("action-input").value = "";
-        $("action-error").textContent = "";
-        $("action-submit").textContent = confirmText;
-        $("action-submit").className = danger ? "danger" : "primary";
-        const finish = value => { dialog.close(); resolve(value); previousFocus?.focus(); };
-        $("action-form").onsubmit = event => {
-          event.preventDefault();
-          const value = $("action-input").value.trim();
-          if (input && !value) {
-            $("action-error").textContent = "Bạn hãy nhập tên quán nhé.";
-            $("action-input").focus();
-            return;
-          }
-          finish(input ? value : true);
-        };
-        $("action-cancel").onclick = $("action-close").onclick = () => finish(null);
-        dialog.oncancel = event => { event.preventDefault(); finish(null); };
-        dialog.onclick = event => { if (event.target === dialog) {
-          const rect = dialog.getBoundingClientRect();
-          if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) finish(null);
-        } };
-        dialog.showModal();
-        (input ? $("action-input") : $("action-cancel")).focus();
+  const auth = getAuth(app);
+  await auth.authStateReady();
+  const user = auth.currentUser ?? (await signInAnonymously(auth)).user;
+  const db = getFirestore(app);
+  const ref = doc(db, "drinkRooms", room);
+  const photoCollection = collection(ref, "photos");
+  onSnapshot(ref, { includeMetadataChanges: true }, snapshot => {
+    receive(snapshot.data() ?? initial, !snapshot.metadata.fromCache);
+  }, fail);
+  return {
+    userId: user.uid,
+    watchPhotos(count, receivePhotos, photoError) {
+      return onSnapshot(query(photoCollection, orderBy("createdAt", "desc"), limit(count)), snapshot => {
+        receivePhotos(snapshot.docs.map(photo => photo.data()));
+      }, photoError);
+    },
+    postPhoto(photo) {
+      return addDoc(photoCollection, { ...photo, createdAt: serverTimestamp() });
+    },
+    update(change) {
+      return runTransaction(db, async transaction => {
+        const snapshot = await transaction.get(ref);
+        transaction.set(ref, change(snapshot.data() ?? initial));
       });
+    },
+  };
+}
+
+const $ = id => document.getElementById(id);
+const initial = { shopId: "", round: "", capacity: 6, closed: false, entries: {} };
+const url = new URL(location.href);
+const demo = url.searchParams.get("demo") === "1";
+const roomPattern = /^[0-9a-f-]{36}$/;
+const linkRoom = url.searchParams.get("room");
+const lastRoom = localStorage.getItem("drink-room");
+const room = [linkRoom, lastRoom].find(value => value && roomPattern.test(value)) ?? crypto.randomUUID();
+if (!demo) {
+  localStorage.setItem("drink-room", room);
+  url.searchParams.set("room", room);
+  history.replaceState(null, "", url);
+}
+const demoKey = "drink-demo-order";
+const demoPhotosKey = "drink-demo-photos";
+const money = new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" });
+let order = initial;
+let store;
+let online = false;
+let busy = false;
+let displayedMenu;
+let category = "";
+const photoOrders = new WeakMap();
+let menuGesture;
+let noticeTimer;
+let photoLimit = 12;
+let stopPhotoListener;
+let galleryReady = false;
+let postingPhoto = false;
+let selectedPhoto;
+let previewUrl;
+let photoSelection = 0;
+const supportedPhotos = ["image/jpeg", "image/png", "image/webp", "image/avif"];
+const pasteHelp = "Sao chép ảnh, rồi bấm Dán ảnh hoặc nhấn Ctrl+V / ⌘V khi đang ở khu này.";
+const activeShop = () => shops.find(shop => shop.id === order.shopId);
+const items = state => Object.values(state.entries);
+const notice = (message, kind = "success") => {
+  $("notice").dataset.kind = kind;
+  $("notice-icon").textContent = kind === "error" ? "!" : "✓";
+  $("notice-text").textContent = message;
+  $("notice").hidden = false;
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => { $("notice").hidden = true; }, 5000);
+};
+function element(tag, value, className) {
+  const node = document.createElement(tag);
+  if (value !== undefined) node.textContent = value;
+  if (className) node.className = className;
+  return node;
+}
+const itemToppings = item => item.toppings ?? [];
+const toppingPrice = toppings => toppings.reduce((sum, topping) => sum + topping.price, 0);
+const itemPrice = item => item.price + toppingPrice(itemToppings(item));
+const toppingLabel = item => itemToppings(item).map(topping => topping.name).join(", ");
+const toppingKey = item => JSON.stringify(itemToppings(item).map(topping => [topping.id, topping.price]).sort());
+function receiptGroups(state) {
+  const people = new Map();
+  for (const item of items(state)) {
+    const nameKey = item.person.normalize("NFC").trim().replace(/\s+/g, " ").toLocaleLowerCase("vi");
+    if (!people.has(nameKey)) people.set(nameKey, { name: item.person.trim(), drinks: new Map() });
+    const { drinks } = people.get(nameKey);
+    const note = item.note ?? "";
+    const key = JSON.stringify([item.drinkId, item.drinkName, item.price, note, toppingKey(item)]);
+    if (!drinks.has(key)) drinks.set(key, { ...item, note, quantity: 0 });
+    drinks.get(key).quantity++;
+  }
+  return [...people.values()].sort((a, b) => a.name.localeCompare(b.name, "vi")).map(person => ({
+    name: person.name,
+    drinks: [...person.drinks.values()].sort((a, b) => a.drinkName.localeCompare(b.drinkName, "vi")),
+  }));
+}
+function renderReceipt(shop) {
+  const groups = receiptGroups(order);
+  const count = items(order).length;
+  $("receipt-status").textContent = order.closed ? "Đã chốt" : "Đang nhận món";
+  $("receipt-status").dataset.closed = String(order.closed);
+  $("receipt-shop").textContent = shop?.name ?? order.shopId;
+  $("receipt-shop").hidden = !order.shopId;
+  $("receipt-columns").hidden = !count;
+  $("receipt-count").textContent = count + " phần";
+  $("receipt-items").replaceChildren(...(count ? groups.map(person => {
+    const section = element("section", undefined, "receipt-person");
+    section.append(element("h3", person.name));
+    for (const item of person.drinks) {
+      const row = element("div", undefined, "receipt-row");
+      const title = element("div", item.drinkName, "receipt-item");
+      if (itemToppings(item).length) title.append(element("small", "+ " + toppingLabel(item)));
+      if (item.note) title.append(element("small", item.note));
+      row.append(title, element("span", String(item.quantity)),
+        element("strong", money.format(item.quantity * itemPrice(item)), "receipt-price"));
+      section.append(row);
     }
-
-    function readableDate(value) {
-      if (!value) return "Vừa xong";
-      const date = typeof value.toDate === "function" ? value.toDate() : new Date(value);
-      if (Number.isNaN(date.getTime())) return "Vừa xong";
-      return new Intl.DateTimeFormat("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(date);
-    }
-
-    function setOrderListeners(orderId) {
-      if (activeOrderId === orderId) return;
-      activeOrderId = orderId;
-      orderCart.clear();
-      activeOrder = null;
-      entries = [];
-      activeOrderUnsubscribe?.();
-      entriesUnsubscribe?.();
-      activeOrderUnsubscribe = null;
-      entriesUnsubscribe = null;
-      if (!orderId) {
-
+    return section;
+  }) : [element("p", "Khay chưa có món.", "receipt-empty")]));
+  $("total").textContent = total();
+}
+const total = () => money.format(items(order).reduce((sum, item) => sum + itemPrice(item), 0));
+function showMenu(shop) {
+  const shopId = shop?.id ?? "";
+  if (shopId !== displayedMenu) {
+    category = "";
+    displayedMenu = shopId;
+    const categories = [...new Set((shop?.drinks ?? []).map(drink => drink.category).filter(Boolean))];
+    $("categories").hidden = !categories.length;
+    $("categories").replaceChildren(...["", ...categories].map(name => {
+      const button = element("button", name || "Tất cả", "outline");
+      button.type = "button";
+      button.onclick = () => {
+        if (category === name) return;
+        category = name;
+        showDrinks(shop);
         render();
-        return;
-      }
-
-      activeOrderUnsubscribe = onSnapshot(doc(db, "orders", orderId), (snapshot) => {
-        activeOrder = snapshot.exists() ? { id: snapshot.id, ...snapshot.data() } : null;
-
-        render();
-      }, handleError);
-      entriesUnsubscribe = onSnapshot(collection(db, "orders", orderId, "entries"), (snapshot) => {
-        entries = snapshot.docs.map((item) => ({ id: item.id, ...item.data() }))
-          .sort((a, b) => (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0));
-        render();
-      }, handleError);
-    }
-
-    function bindAdminRequests() {
-      const isAdmin = appState?.adminUid === currentUser?.uid;
-      if (isAdmin && !requestsUnsubscribe) {
-        myRequestUnsubscribe?.();
-        myRequestUnsubscribe = null;
-        requestsUnsubscribe = onSnapshot(requestsRef, (snapshot) => {
-          requests = snapshot.docs.map((item) => ({ id: item.id, ...item.data() }))
-            .filter((request) => request.status === "pending");
-          render();
-        }, handleError);
-      } else if (!isAdmin && requestsUnsubscribe) {
-        requestsUnsubscribe();
-        requestsUnsubscribe = null;
-        requests = [];
-      }
-      if (!isAdmin && !myRequestUnsubscribe) {
-        myRequestUnsubscribe = onSnapshot(doc(db, "adminRequests", currentUser.uid), (snapshot) => {
-          myRequest = snapshot.exists() ? { id: snapshot.id, ...snapshot.data() } : null;
-          render();
-        }, handleError);
-      } else if (isAdmin) {
-        myRequest = null;
-      }
-    }
-
-    async function ensureState() {
-      await runTransaction(db, async (transaction) => {
-        const snapshot = await transaction.get(stateRef);
-        if (!snapshot.exists()) {
-          transaction.set(stateRef, { adminUid: null, adminName: null, activeOrderId: null });
-        }
-      });
-    }
-
-    function startAppListeners() {
-      if (stateUnsubscribe) return;
-      stateUnsubscribe = onSnapshot(stateRef, (snapshot) => {
-        appState = snapshot.exists() ? snapshot.data() : null;
-        const id = appState?.activeOrderId || null;
-        setOrderListeners(id);
-        bindAdminRequests();
-        clearError();
-        $("connection-label").textContent = "Đang đồng bộ";
-        render();
-      }, (error) => {
-        $("connection-label").textContent = "Mất kết nối";
-        showError(errorMessage(error));
-        handleError(error);
-      });
-      historyUnsubscribe = onSnapshot(query(ordersRef, orderBy("createdAt", "desc"), limit(30)), (snapshot) => {
-        history = snapshot.docs.map((item) => ({ id: item.id, ...item.data() })).filter((order) => !order.open);
-        renderHistory();
-      }, handleError);
-    }
-
-    const money = value => value == null ? "Chưa có giá" : new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(value);
-    const normalizeMenu = (menu = []) => menu.map((item, i) => typeof item === "string" ? { id: "legacy-" + i, name: item, price: null, size: "" } : item);
-    const label = item => item.name + (item.size ? " · Size " + item.size : "") + " · " + money(item.price);
-    const shops = () => appState?.shops || [];
-    const selectedShop = () => shops().find(shop => shop.id === selectedShopId);
-
-    function groupMenu(menu) {
-      const groups = new Map();
-      for (const item of normalizeMenu(menu)) {
-        const category = item.category?.trim() || "Món khác";
-        if (!groups.has(category)) groups.set(category, []);
-        groups.get(category).push(item);
-      }
-      return [...groups];
-    }
-
-    function categoryIcon(category) {
-      const text = category.toLocaleLowerCase("vi");
-      if (/coffee|cà phê/.test(text)) return "☕";
-      if (/matcha|trà/.test(text)) return "🍵";
-      if (/ép|trái cây|rau má|dừa/.test(text)) return "🥥";
-      if (/chua|topping/.test(text)) return "🍨";
-      return "🧋";
-    }
-
-    function menuEditor(shop) {
-      return `<div class="menu-editor"><div><span class="eyebrow">MENU CỦA QUÁN</span><h3 class="card-title">${escapeHtml(shop.name)}</h3><p class="card-subtitle">Nhóm món theo danh mục để mọi người dễ chọn.</p></div>
-        <div class="editor-groups">${groupMenu(shop.menu).map(([category, items]) => `<div><h4>${escapeHtml(category)} <span>${items.length}</span></h4>${items.map(item => `<div class="editor-item"><span>${escapeHtml(item.name)}${item.size ? ` <small>Size ${escapeHtml(item.size)}</small>` : ""}</span><strong>${money(item.price)}</strong></div>`).join("")}</div>`).join("") || '<div class="notice">Menu còn trống. Thêm món đầu tiên bên dưới nhé.</div>'}</div>
-        ${bulkEditor(shop)}
-        <form id="add-menu-form" class="admin-content" novalidate>
-          <div class="field"><label for="item-category">Danh mục</label><input id="item-category" class="control" list="category-options" maxlength="60" placeholder="Ví dụ: Trà, Cà phê, Matcha…"><datalist id="category-options">${[...new Set(["Trà", "Cà phê", "Cacao", "Matcha", "Rau má / Dừa", "Sữa chua", "Nước ép", "Topping", ...groupMenu(shop.menu).map(([name]) => name)])].map(name => `<option value="${escapeHtml(name)}"></option>`).join("")}</datalist><span class="card-subtitle">Chọn danh mục có sẵn hoặc nhập tên mới.</span></div>
-          <div class="field"><label for="item-name">Tên món</label><input id="item-name" class="control" maxlength="100" placeholder="Ví dụ: Trà đào cam sả" required></div>
-          <div class="form-row"><div class="field"><label for="item-price">Giá (đồng)</label><input id="item-price" class="control" type="number" min="0" max="100000000" step="1" placeholder="25000" required></div><div class="field"><label for="item-size">Size (nếu có)</label><input id="item-size" class="control" maxlength="30" placeholder="M, L…"></div></div><button class="primary" type="submit">＋ Thêm món vào menu</button>
-        </form></div>`;
-    }
-
-    function parseBulkMenu(text) {
-      const errors = [], items = [];
-      if (text.length > 100000) return { items, errors: ["Nội dung quá dài. Chỉ nhập tối đa 100 món mỗi lần."] };
-      const firstLine = text.split(/\r?\n/).find(line => line.trim()) || "";
-      const delimiter = firstLine.includes("\t") ? "\t" : firstLine.includes(";") ? ";" : ",";
-      const rows = [];
-      let row = [], cell = "", quoted = false, line = 1, rowLine = 1;
-      const pushRow = () => { row.push(cell); if (row.some(value => value.trim())) rows.push({ cells: row, line: rowLine }); row = []; cell = ""; };
-      text = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
-      for (let i = 0; i < text.length; i++) {
-        const char = text[i];
-        if (char === '"') {
-          if (quoted && text[i + 1] === '"') { cell += '"'; i++; }
-          else if (quoted || !cell.trim()) quoted = !quoted;
-          else cell += char;
-        } else if (char === delimiter && !quoted) { row.push(cell); cell = ""; }
-        else if (char === "\n") { if (quoted) cell += char; else pushRow(); line++; if (!quoted) rowLine = line; }
-        else cell += char;
-      }
-      pushRow();
-      if (quoted) return { items: [], errors: ["Dấu ngoặc kép chưa đóng. Hãy kiểm tra nội dung đã dán."] };
-      const headerKey = value => value.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
-      if (rows.length && ["danh muc", "category"].includes(headerKey(rows[0].cells[0])) && ["ten mon", "name"].includes(headerKey(rows[0].cells[1] || ""))) rows.shift();
-      for (const { cells, line } of rows) {
-        if (cells.length < 3 || cells.length > 4) { errors.push(`Dòng ${line}: cần 3 hoặc 4 cột: Danh mục, Tên món, Giá, Size.`); continue; }
-        const [rawCategory, name, rawPrice, size = ""] = cells.map(value => value.trim());
-        const category = rawCategory || "Món khác";
-        const priceText = rawPrice.toLowerCase().replace(/\s|₫|đ|vnd/g, "");
-        let price = NaN;
-        if (/^\d+(?:[.,]\d+)?k$/.test(priceText)) price = Number(priceText.slice(0, -1).replace(",", ".")) * 1000;
-        else if (/^\d+$/.test(priceText)) price = Number(priceText);
-        else if (/^\d{1,3}(?:[.,]\d{3})+$/.test(priceText)) price = Number(priceText.replace(/[.,]/g, ""));
-        if (!name || name.length > 100 || category.length > 60 || size.length > 30 || /[\r\n]/.test(name + category + size)) errors.push(`Dòng ${line}: tên món bắt buộc (tối đa 100 ký tự), danh mục tối đa 60, size tối đa 30.`);
-        else if (!Number.isSafeInteger(price) || price < 0 || price > 100000000) errors.push(`Dòng ${line}: giá không hợp lệ. Ví dụ: 25000, 25.000 hoặc 25k.`);
-        else items.push({ category, name, price, size });
-      }
-      if (!rows.length) errors.push("Chưa có dữ liệu. Hãy dán các dòng từ Excel.");
-      if (rows.length > 100) errors.push("Chỉ nhập tối đa 100 dòng món mỗi lần.");
-      return { items, errors };
-    }
-
-    function mergeBulkMenu(menu, incoming) {
-      const result = normalizeMenu(menu);
-      const key = item => JSON.stringify([item.category || "Món khác", item.name, item.size || "", item.price]);
-      const keys = new Set(result.map(key));
-      let skipped = 0;
-      for (const item of incoming) {
-        if (keys.has(key(item))) { skipped++; continue; }
-        keys.add(key(item)); result.push(item);
-      }
-      if (result.length > 100) throw new Error("Menu sau khi nhập vượt 100 món. Hãy giảm số dòng nhập.");
-      return { menu: result, added: result.length - (menu || []).length, skipped };
-    }
-
-    function bulkEditor(shop) {
-      const draft = bulkDrafts.get(shop.id) || { text: "", preview: false };
-      return `<section class="bulk-editor"><div><h4>▦ Nhập nhanh từ Excel</h4><p>Copy các ô trong Excel và dán bên dưới, hoặc chọn file CSV/TSV. Các cột theo thứ tự: <strong>Danh mục · Tên món · Giá · Size</strong> (size có thể bỏ trống).</p></div>
-        <div class="bulk-example">Trà sữa ⇥ Trà sữa truyền thống ⇥ 25000 ⇥ M<br>Matcha ⇥ Matcha latte ⇥ 30k ⇥ L</div>
-        <label class="secondary file-picker">Chọn file CSV / TSV<input id="bulk-file" type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values"></label>
-        <label class="field" for="bulk-text"><span>Dán bảng menu</span><textarea id="bulk-text" class="control menu-textarea" maxlength="100000" placeholder="Dán các ô từ Excel vào đây…">${escapeHtml(draft.text)}</textarea></label>
-        <p class="card-subtitle">Giá: 25000, 25.000 hoặc 25k đều là 25.000đ. Có thể kèm dòng tiêu đề. File .xlsx: mở bằng Excel rồi copy các ô.</p>
-        <button id="bulk-preview" class="secondary" type="button" ${bulkSaving ? "disabled" : ""}>Xem trước dữ liệu</button><div id="bulk-preview-area">${draft.preview ? bulkPreview(shop, draft.text) : ""}</div></section>`;
-    }
-
-    function bulkPreview(shop, text) {
-      const parsed = parseBulkMenu(text);
-      let merged;
-      if (!parsed.errors.length) {
-        try { merged = mergeBulkMenu(shop.menu || [], parsed.items); }
-        catch (error) { parsed.errors.push(error.message); }
-      }
-      return `${parsed.errors.length ? `<div class="bulk-errors" role="alert"><strong>Chưa thể nhập menu</strong><ul>${parsed.errors.map(error => `<li>${escapeHtml(error)}</li>`).join("")}</ul></div>` : `<p class="notice">Sẽ thêm <strong>${merged.added} món</strong> · Bỏ qua ${merged.skipped} dòng trùng hoàn toàn. Các món hiện có được giữ lại.</p>`}
-        ${parsed.items.length ? `<div class="bulk-table-wrap"><table class="bulk-table"><thead><tr><th>Danh mục</th><th>Tên món</th><th>Giá</th><th>Size</th></tr></thead><tbody>${parsed.items.map(item => `<tr><td>${escapeHtml(item.category)}</td><td>${escapeHtml(item.name)}</td><td>${money(item.price)}</td><td>${escapeHtml(item.size) || "—"}</td></tr>`).join("")}</tbody></table></div>` : ""}
-        <button id="bulk-import" class="primary full" type="button" ${parsed.errors.length || !merged?.added || bulkSaving ? "disabled" : ""}>${bulkSaving ? "Đang lưu…" : "Thêm các món vào menu"}</button>`;
-    }
-
-    function bindBulkEditor(shop) {
-      if (!$("bulk-text")) return;
-      $("bulk-text").addEventListener("input", event => {
-        bulkDrafts.set(shop.id, { text: event.target.value, preview: false });
-        $("bulk-preview-area").innerHTML = "";
-      });
-      $("bulk-preview").addEventListener("click", () => {
-        bulkDrafts.set(shop.id, { text: $("bulk-text").value, preview: true });
-        render();
-      });
-      $("bulk-import")?.addEventListener("click", () => importBulkMenu(shop.id));
-      $("bulk-file").addEventListener("change", async event => {
-        const file = event.target.files[0];
-        if (!file) return;
-        if (!/\.(csv|tsv|txt)$/i.test(file.name) || file.size > 500000) return showToast("Chọn file CSV/TSV/TXT tối đa 500 KB, mã hóa UTF-8.", true);
-        try {
-          const text = await file.text();
-          bulkDrafts.set(shop.id, { text, preview: true });
-          if (editorShopId === shop.id) render();
-        } catch { showToast("Không đọc được file. Hãy thử copy các ô từ Excel.", true); }
-      });
-    }
-
-    async function importBulkMenu(shopId) {
-      if (bulkSaving) return;
-      const draft = bulkDrafts.get(shopId);
-      if (!draft?.preview) return;
-      const parsed = parseBulkMenu(draft.text);
-      if (parsed.errors.length) return showToast("Sửa các dòng lỗi trước khi nhập menu.", true);
-      const incoming = parsed.items.map(item => ({ ...item, id: doc(ordersRef).id }));
-      let result;
-      bulkSaving = true;
-      render();
-      try {
-        await updateShops(shops => {
-          if (!shops.some(shop => shop.id === shopId)) throw new Error("Quán không còn tồn tại.");
-          return shops.map(shop => {
-            if (shop.id !== shopId) return shop;
-            result = mergeBulkMenu(shop.menu || [], incoming);
-            return { ...shop, menu: result.menu };
-          });
-        });
-        if (bulkDrafts.get(shopId)?.text === draft.text) bulkDrafts.delete(shopId);
-        showToast(`Đã thêm ${result.added} món · bỏ qua ${result.skipped} dòng trùng.`);
-      } catch (error) { handleError(error); }
-      finally { bulkSaving = false; render(); }
-    }
-
-    function renderOrderForm() {
-      const status = $("order-status");
-      const tag = $("round-tag");
-      const area = $("order-form-area");
-      const menu = normalizeMenu(activeOrder?.menu);
-      $("open-order-dialog").disabled = !activeOrder?.open || !menu.length;
-
-      if (!appState?.activeOrderId) {
-        status.textContent = appState ? "Chưa có đợt đặt nào đang mở." : "Đang khởi tạo...";
-        tag.className = "tag gray";
-        tag.textContent = "Chưa mở";
-        area.innerHTML = `<div class="empty-state"><div class="empty-icon">🫖</div><div class="empty-title">Chưa mở đợt đặt</div><div class="empty-copy">Khi admin mở đơn, menu của quán sẽ xuất hiện ở đây.</div></div>`;
-        return;
-      }
-      if (!activeOrder) {
-        status.textContent = "Đang tải menu và đơn hàng...";
-        tag.className = "tag orange";
-        tag.textContent = "Đang tải";
-        area.innerHTML = `<div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">Đang tải đợt đặt</div></div>`;
-        return;
-      }
-      if (!activeOrder.open) {
-        status.textContent = "Đợt đặt đã kết thúc.";
-        tag.className = "tag gray";
-        tag.textContent = "Đã đóng";
-        area.innerHTML = `<div class="empty-state"><div class="empty-icon">🔒</div><div class="empty-title">Đợt đặt đã kết thúc</div><div class="empty-copy">Đơn đã được lưu vào lịch sử. Chờ admin mở đợt mới nhé.</div></div>`;
-        return;
-      }
-      status.textContent = `${activeOrder.shopName || "Đợt đặt"} · ${readableDate(activeOrder.createdAt)}`;
-      tag.className = "tag";
-      tag.textContent = "● Đang nhận đơn";
-      if (!menu.length) {
-        area.innerHTML = `<div class="empty-state"><div class="empty-icon">📋</div><div class="empty-title">Menu đang trống</div><div class="empty-copy">Admin cần thêm món vào menu trước khi mọi người đặt.</div></div>`;
-        return;
-      }
-      for (const id of orderCart.keys()) if (!menu.some(item => item.id === id)) orderCart.delete(id);
-      area.innerHTML = `<div class="menu-sheet"><div class="menu-masthead"><div><span class="eyebrow">THỰC ĐƠN HÔM NAY</span><h3>${escapeHtml(activeOrder.shopName || "Menu của quán")}</h3></div><span class="menu-stamp" aria-hidden="true">🍵</span></div><p class="menu-help">Chạm vào món bạn thích · Giá tính bằng đồng</p>
-        <div class="menu-columns">${groupMenu(menu).map(([category, items]) => `<section class="menu-category"><div class="category-heading"><h4>${escapeHtml(category)}</h4><span aria-hidden="true">${categoryIcon(category)}</span></div><div class="menu-items">${items.map(item => `<label class="menu-item"><input type="checkbox" name="menu-item" value="${escapeHtml(item.id)}" ${orderCart.has(item.id) ? "checked" : ""} ${orderSubmitting ? "disabled" : ""}><span class="menu-item-name">${escapeHtml(item.name)}${item.size ? `<small>Size ${escapeHtml(item.size)}</small>` : ""}</span><span class="menu-item-price">${money(item.price)}</span><span class="menu-item-check" aria-hidden="true">${orderCart.has(item.id) ? "✓" : "＋"}</span></label>`).join("")}</div></section>`).join("")}</div></div>
-        <div id="order-composer" class="order-composer"></div>`;
-      area.querySelectorAll('input[name="menu-item"]').forEach(input => input.addEventListener("change", () => {
-        if (input.checked) {
-          if (cartQuantity() >= MAX_ORDER_QUANTITY) { input.checked = false; return showToast("Mỗi lần thêm tối đa 50 món. Bạn có thể đặt tiếp sau đó.", true); }
-          orderCart.set(input.value, { quantity: 1, note: "" });
-        } else orderCart.delete(input.value);
-        input.closest("label").querySelector(".menu-item-check").textContent = input.checked ? "✓" : "＋";
-        renderOrderComposer(menu);
+      };
+      return button;
+    }));
+    showDrinks(shop);
+  }
+}
+function showDrinks(shop) {
+  $("menu-title").textContent = shop ? "Menu " + shop.name : "Menu xem trước";
+  $("menu-promotion").textContent = shop?.promotion ?? "";
+  $("menu-promotion").hidden = !shop?.promotion;
+  $("menu-photo").hidden = !shop?.menuPhoto;
+  if (shop?.menuPhoto) $("menu-photo").href = shop.menuPhoto;
+  for (const button of $("categories").children) {
+    button.setAttribute("aria-pressed", String(button.textContent === (category || "Tất cả")));
+  }
+  const drinks = (shop?.drinks ?? []).filter(drink => !category || drink.category === category);
+  $("drinks").replaceChildren(...drinks.map(drink => {
+    const card = element("article", undefined, "drink");
+    const photo = element("img", undefined, "photo");
+    photo.draggable = false;
+    photo.src = drink.image;
+    photo.alt = drink.name;
+    photo.loading = "lazy";
+    const body = element("div", undefined, "drink-body");
+    const label = element("div");
+    const price = element("span", money.format(drink.price) + (drink.serving ? " · " + drink.serving : ""));
+    label.append(element("strong", drink.name), price);
+    let selectedDrink = drink.serving ? { ...drink, name: drink.name + " · " + drink.serving } : drink;
+    const add = element("button", "+", "add");
+    add.setAttribute("aria-label", "Đặt " + drink.name);
+    add.onclick = () => addDrink(selectedDrink, shop.id, order.round);
+    photoOrders.set(photo, () => ({ drink: selectedDrink, shopId: shop.id, round: order.round }));
+    body.append(label, add);
+    card.append(photo, body);
+    if (drink.variants?.length) {
+      const sizes = element("select", undefined, "drink-size");
+      sizes.setAttribute("aria-label", "Lựa chọn cho " + drink.name);
+      sizes.append(...drink.variants.map((variant, index) => {
+        const option = new Option(variant.price === null ? variant.name + " · Chờ báo giá" : variant.name, index);
+        option.disabled = variant.price === null;
+        return option;
       }));
-      renderOrderComposer(menu);
+      const selectSize = () => {
+        const variant = drink.variants[Number(sizes.value)];
+        selectedDrink = { ...drink, name: drink.name + " · " + variant.name, price: variant.price };
+        price.textContent = money.format(variant.price);
+      };
+      sizes.onchange = selectSize;
+      selectSize();
+      card.append(sizes);
     }
-
-    function cartQuantity() {
-      return [...orderCart.values()].reduce((sum, item) => sum + item.quantity, 0);
+    return card;
+  }));
+  $("drinks").scrollLeft = 0;
+}
+function render() {
+  const shop = activeShop();
+  const canWrite = Boolean(store && online && !busy);
+  const canAdd = canWrite && shop && !order.closed && items(order).length < order.capacity;
+  showMenu(shop ?? shops.find(candidate => candidate.id === $("shop").value) ?? shops[0]);
+  $("connection").textContent = demo ? "Chế độ thử" : online ? "Đã đồng bộ" : "Chưa đồng bộ";
+  $("share").disabled = demo;
+  $("choose").textContent = order.shopId ? "Đổi quán" : "Chốt quán";
+  $("choose").disabled = !canWrite || !($("shop").value) || ($("shop").value === order.shopId);
+  $("shop-status").textContent = !order.shopId ? "Chốt quán để cả team cùng đặt."
+    : shop ? shop.name + (order.closed ? " · Đơn đã chốt" : " · Đang nhận món")
+      : "Quán cũ đã được gỡ. Chọn quán mới để tiếp tục.";
+  if (document.activeElement !== $("capacity")) $("capacity").value = order.capacity;
+  $("save-capacity").disabled = !canWrite || order.closed;
+  $("close-order").textContent = order.closed ? "Mở đơn mới" : "Chốt đơn";
+  $("close-order").disabled = !canWrite || !shop || !items(order).length;
+  $("copy-bill").disabled = !items(order).length;
+  $("drinks").querySelectorAll(".add").forEach(button => { button.disabled = !canAdd; });
+  $("drinks").classList.toggle("can-order", Boolean(canAdd));
+  const slots = Array.from({ length: order.capacity }, (_, index) => {
+    const item = order.entries[index];
+    const slot = element("div", undefined, item ? "slot filled" : "slot");
+    slot.dataset.slot = index;
+    if (!item) {
+      slot.append(element("span", "＋"), element("small", "Ô " + (index + 1)));
+      return slot;
     }
-
-    function renderOrderComposer(menu = normalizeMenu(activeOrder?.menu)) {
-      const selected = menu.filter(item => orderCart.has(item.id));
-      const quantity = cartQuantity();
-      const total = selected.reduce((sum, item) => sum + (item.price || 0) * orderCart.get(item.id).quantity, 0);
-      $("order-composer").innerHTML = `<div class="cart-heading"><strong>Món bạn chọn</strong><span>${selected.length} loại · ${quantity} món</span></div>${selected.length ? `<div class="cart-lines">${selected.map(item => {
-        const draft = orderCart.get(item.id);
-        return `<div class="cart-line"><div class="cart-item-heading"><strong>${escapeHtml(item.name)}${item.size ? ` · Size ${escapeHtml(item.size)}` : ""}</strong><span>${money(item.price == null ? null : item.price * draft.quantity)}</span></div><div class="cart-item-options"><div class="quantity-stepper"><button type="button" data-quantity-delta="-1" data-item-id="${escapeHtml(item.id)}" aria-label="Giảm số lượng ${escapeHtml(item.name)}" ${orderSubmitting ? "disabled" : ""}>−</button><input class="cart-quantity" data-item-id="${escapeHtml(item.id)}" type="number" min="1" max="50" step="1" value="${draft.quantity}" aria-label="Số lượng ${escapeHtml(item.name)}" ${orderSubmitting ? "disabled" : ""}><button type="button" data-quantity-delta="1" data-item-id="${escapeHtml(item.id)}" aria-label="Tăng số lượng ${escapeHtml(item.name)}" ${orderSubmitting || quantity >= MAX_ORDER_QUANTITY ? "disabled" : ""}>＋</button></div><button class="text-button cart-remove" type="button" data-item-id="${escapeHtml(item.id)}" ${orderSubmitting ? "disabled" : ""}>Bỏ chọn</button></div><input class="control cart-note" data-item-id="${escapeHtml(item.id)}" maxlength="300" value="${escapeHtml(draft.note)}" placeholder="Ghi chú cho món này: ít đá, ít đường…" aria-label="Ghi chú ${escapeHtml(item.name)}" ${orderSubmitting ? "disabled" : ""}><small>Ghi chú áp dụng cho cả ${draft.quantity} phần món này.</small></div>`;
-      }).join("")}</div><div class="cart-total" aria-live="polite"><span>Tạm tính${selected.some(item => item.price == null) ? " (chưa gồm món chưa có giá)" : ""}</span><strong>${money(total)}</strong></div><p class="card-subtitle">Giá trước voucher · Tối đa 50 món mỗi lần thêm.</p>` : '<p class="card-subtitle">Chọn một hoặc nhiều món trên menu, sau đó chỉnh số lượng và ghi chú.</p>'}<button class="primary full order-submit" id="submit-order" type="button" ${!quantity || orderSubmitting ? "disabled" : ""}>${orderSubmitting ? "Đang thêm…" : `＋ Thêm ${quantity || "món"}${quantity ? " món" : ""} vào đơn`}</button>`;
-      $("order-composer").querySelectorAll("[data-quantity-delta]").forEach(button => button.addEventListener("click", () => {
-        const draft = orderCart.get(button.dataset.itemId);
-        changeCartQuantity(button.dataset.itemId, draft.quantity + Number(button.dataset.quantityDelta));
-      }));
-      $("order-composer").querySelectorAll(".cart-quantity").forEach(input => input.addEventListener("change", () => changeCartQuantity(input.dataset.itemId, Number(input.value))));
-      $("order-composer").querySelectorAll(".cart-remove").forEach(button => button.addEventListener("click", () => changeCartQuantity(button.dataset.itemId, 0)));
-      $("order-composer").querySelectorAll(".cart-note").forEach(input => input.addEventListener("input", () => {
-        const draft = orderCart.get(input.dataset.itemId);
-        if (draft) draft.note = input.value;
-      }));
-      $("submit-order").addEventListener("click", submitOrder);
-    }
-
-    function changeCartQuantity(id, quantity) {
-      if (orderSubmitting || !orderCart.has(id)) return;
-      const current = orderCart.get(id);
-      if (!Number.isInteger(quantity) || quantity < 0 || cartQuantity() - current.quantity + quantity > MAX_ORDER_QUANTITY) {
-        showToast("Số lượng phải là số nguyên, tổng tối đa 50 món mỗi lần thêm.", true);
-        renderOrderComposer();
-        return;
+    const image = element("img");
+    const currentDrink = shop?.drinks.find(drink => drink.id === item.drinkId);
+    if (shop) image.src = currentDrink?.image ?? item.image;
+    image.alt = "";
+    if (shop) slot.append(image);
+    slot.append(element("small", item.drinkName), element("strong", item.person));
+    if (item.note) slot.append(element("small", item.note, "slot-note-text"));
+    if (itemToppings(item).length) slot.append(element("small", "+ " + toppingLabel(item), "slot-note-text"));
+    if (item.uid === store?.userId && !order.closed) {
+      const actions = element("div", undefined, "slot-actions");
+      const note = element("button", "Ghi chú", "outline slot-note" + (item.note ? " has-note" : ""));
+      note.disabled = !canWrite;
+      note.setAttribute("aria-label", "Ghi chú cho " + item.drinkName);
+      note.onclick = () => openNote(index, item);
+      actions.append(note);
+      if (currentDrink && shop.toppings?.length) {
+        const count = itemToppings(item).length;
+        const topping = element("button", count ? "Topping (" + count + ")" : "Topping",
+          "outline slot-note" + (count ? " has-note" : ""));
+        topping.disabled = !canWrite;
+        topping.setAttribute("aria-label", "Topping cho " + item.drinkName);
+        topping.onclick = () => openToppings(index, item, shop.toppings);
+        actions.append(topping);
       }
-      if (!quantity) { orderCart.delete(id); renderOrderForm(); }
-      else { current.quantity = quantity; renderOrderComposer(); }
-    }
-
-    function renderEntries() {
-      renderVoucherForm();
-      renderPaymentForm();
-      $("close-order").hidden = !(currentUser && appState?.adminUid === currentUser.uid && activeOrder?.open);
-      $("entry-count").textContent = `${entries.length} món đã đặt`;
-      $("entries-total").hidden = !activeOrder || !entries.length;
-      const bill = calculateVoucher(entries, activeOrder?.voucher);
-      $("entries-total").innerHTML = `<div><span>${bill.discount ? "Cần thanh toán" : "Tổng tiền"}</span>${bill.discount ? `<small>Tiền món ${money(bill.total)} · Voucher −${money(bill.discount)}</small>` : ""}${bill.unknown ? '<small>Chưa gồm món chưa có giá; voucher chỉ áp dụng khi đủ giá.</small>' : ""}</div><strong>${money(bill.net)}</strong>`;
-      $("summary-button").disabled = !activeOrder || entries.length === 0;
-      if (!activeOrder || entries.length === 0) {
-        $("entries-area").innerHTML = `<div class="empty-state"><div class="empty-icon">🥤</div><div class="empty-title">Chưa có món nào</div><div class="empty-copy">Hãy là người đầu tiên chọn món nhé!</div></div>`;
-        return;
-      }
-      $("entries-area").innerHTML = `<div class="entries">${entries.map((entry, index) => `
-        <div class="entry"><div><div class="entry-name">${escapeHtml(entry.name)}</div><div class="entry-drink">${escapeHtml(entry.drink)}${entry.size ? ` · Size ${escapeHtml(entry.size)}` : ""}</div><div class="price-badge">${money(entry.price)}</div>${entry.note ? `<div class="card-subtitle">Ghi chú: ${escapeHtml(entry.note)}</div>` : ""}</div><div class="entry-controls"><span class="entry-no">#${String(index + 1).padStart(2, "0")}</span>${canCancelEntry(entry) ? `<button class="danger cancel-entry" type="button" data-entry-id="${escapeHtml(entry.id)}" aria-label="Hủy ${escapeHtml(entry.drink)} của ${escapeHtml(entry.name)}" ${cancellingEntries.has(entry.id) ? "disabled" : ""}>${cancellingEntries.has(entry.id) ? "Đang hủy…" : "Hủy món"}</button>` : ""}</div></div>
-      `).join("")}</div>`;
-      $("entries-area").querySelectorAll(".cancel-entry").forEach(button => button.addEventListener("click", () => cancelEntry(button.dataset.entryId)));
-    }
-
-    const personKey = item => item.uid ? `uid:${item.uid}` : `name:${item.name}`;
-
-    function validPaymentImage(image) {
-      return typeof image === "string" && image.length <= 250000 && /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(image);
-    }
-
-    function renderPaymentForm() {
-      if (!currentUser || appState?.adminUid !== currentUser.uid) {
-        $("summary-payment").hidden = true;
-        $("summary-payment").innerHTML = "";
-      }
-      const allowed = currentUser && appState?.adminUid === currentUser.uid && activeOrder?.open;
-      $("payment-section").hidden = !allowed;
-      const key = JSON.stringify([activeOrder?.id, activeOrder?.paymentQr || null]);
-      if (paymentDraftKey !== key) {
-        const oldOrderId = paymentDraftKey ? JSON.parse(paymentDraftKey)[0] : null;
-        if (oldOrderId !== activeOrder?.id) $("payment-section").open = false;
-        paymentDraftKey = key;
-        paymentImage = activeOrder?.paymentQr?.image || "";
-        $("payment-file").value = "";
-      }
-      $("payment-preview").hidden = !validPaymentImage(paymentImage);
-      if (validPaymentImage(paymentImage)) $("payment-preview").src = paymentImage;
-      else $("payment-preview").removeAttribute("src");
-      $("save-payment").disabled = paymentSaving || paymentLoading || !validPaymentImage(paymentImage);
-      $("remove-payment").disabled = paymentSaving || paymentLoading || !activeOrder?.paymentQr;
-      $("payment-status").textContent = paymentLoading ? "Đang xử lý ảnh…" : paymentSaving ? "Đang lưu…" : activeOrder?.paymentQr ? "Đã lưu QR cho đợt đặt này." : "Chưa có QR. Dán hoặc chọn ảnh rồi bấm Lưu QR trước khi chốt đơn.";
-    }
-
-    async function readPaymentImage(file) {
-      if (!file || !["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) throw new Error("Chọn ảnh PNG, JPG hoặc WebP tối đa 5 MB.");
-      const source = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = () => reject(new Error("Không đọc được ảnh QR."));
-        reader.readAsDataURL(file);
-      });
-      const image = await new Promise((resolve, reject) => {
-        const image = new Image();
-        image.onload = () => resolve(image);
-        image.onerror = () => reject(new Error("Ảnh không hợp lệ. Hãy chọn ảnh QR khác."));
-        image.src = source;
-      });
-      const ratio = Math.min(1, 640 / Math.max(image.naturalWidth, image.naturalHeight));
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.max(1, Math.round(image.naturalWidth * ratio));
-      canvas.height = Math.max(1, Math.round(image.naturalHeight * ratio));
-      const ctx = canvas.getContext("2d");
-      ctx.fillStyle = "white";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-      const result = canvas.toDataURL("image/png");
-      if (!validPaymentImage(result)) throw new Error("Ảnh quá nhiều chi tiết. Hãy cắt gọn ảnh chỉ còn mã QR rồi chọn lại.");
-      return result;
-    }
-
-    async function choosePaymentImage(event) {
-      return processPaymentImage(event.target.files[0]);
-    }
-
-    async function pastePaymentImage(event) {
-      const item = [...(event.clipboardData?.items || [])].find(item => item.kind === "file" && item.type.startsWith("image/"));
-      if (!item) {
-        if (event.target === $("payment-paste")) {
-          event.preventDefault();
-          showToast("Clipboard chưa có ảnh. Hãy copy ảnh QR rồi dán lại, hoặc chọn file ảnh.", true);
-        }
-        return;
-      }
-      event.preventDefault();
-      return processPaymentImage(item.getAsFile());
-    }
-
-    async function processPaymentImage(file) {
-      if (paymentLoading || paymentSaving) return;
-      if (!currentUser || appState?.adminUid !== currentUser.uid || !activeOrder?.open) return;
-      if (!file) return;
-      const orderId = activeOrder?.id;
-      paymentLoading = true;
-      renderPaymentForm();
-      try {
-        const image = await readPaymentImage(file);
-        if (activeOrder?.id === orderId && appState?.adminUid === currentUser?.uid) paymentImage = image;
-      } catch (error) { handleError(error); }
-      finally { paymentLoading = false; renderPaymentForm(); }
-    }
-
-    async function savePaymentQr(event, remove = false) {
-      event?.preventDefault();
-      if (paymentSaving || paymentLoading) return;
-      const orderId = appState?.activeOrderId;
-      if (!currentUser || appState?.adminUid !== currentUser.uid || !activeOrder?.open || !orderId) return showToast("Chỉ admin được thay QR khi đợt đặt còn mở.", true);
-      if (!remove && !validPaymentImage(paymentImage)) return showToast("Dán hoặc chọn ảnh QR hợp lệ trước khi lưu.", true);
-      // Empty legacy fields keep compatibility with existing deployed Rules.
-      const paymentQr = remove ? null : { image: paymentImage, recipient: "", note: "" };
-      paymentSaving = true;
-      renderPaymentForm();
-      try {
-        await runTransaction(db, async transaction => {
-          const orderRef = doc(db, "orders", orderId);
-          const [stateSnapshot, orderSnapshot] = await Promise.all([transaction.get(stateRef), transaction.get(orderRef)]);
-          if (!stateSnapshot.exists() || stateSnapshot.data().adminUid !== currentUser.uid || stateSnapshot.data().activeOrderId !== orderId || !orderSnapshot.exists() || !orderSnapshot.data().open) throw new Error("Đợt đặt đã chốt hoặc bạn không còn là admin.");
-          transaction.update(orderRef, { paymentQr });
-        });
-        showToast(remove ? "Đã bỏ QR nhận tiền." : "Đã lưu QR. Mọi người có thể xem trong tổng hợp đơn.");
-      } catch (error) { handleError(error); }
-      finally { paymentSaving = false; renderPaymentForm(); }
-    }
-
-    function calculateVoucher(items, voucher) {
-      const people = new Map();
-      const unknown = items.some(item => item.price == null);
-      let total = 0;
-      for (const item of items) {
-        const amount = Math.max(0, Math.round(item.price || 0));
-        total += amount;
-        const key = personKey(item);
-        if (!people.has(key)) people.set(key, { gross: 0, discount: 0, net: 0 });
-        people.get(key).gross += amount;
-      }
-      const value = Number(voucher?.value);
-      let discount = 0;
-      if (!unknown && total > 0 && Number.isFinite(value) && value > 0) {
-        if (voucher?.type === "percent") discount = Math.round(total * Math.min(value, 100) / 100);
-        else if (voucher?.type === "amount") discount = Math.round(value);
-        discount = Math.min(total, discount);
-      }
-      const shares = [...people.values()].map((person, index) => {
-        const exact = total ? discount * (person.gross / total) : 0;
-        person.discount = Math.floor(exact);
-        return { person, remainder: exact - person.discount, index };
-      });
-      let remaining = discount - shares.reduce((sum, share) => sum + share.person.discount, 0);
-      shares.sort((a, b) => b.remainder - a.remainder || a.index - b.index);
-      for (const share of shares) if (remaining > 0 && share.person.discount < share.person.gross) { share.person.discount++; remaining--; }
-      for (const person of people.values()) person.net = person.gross - person.discount;
-      return { total, discount, net: total - discount, people, unknown };
-    }
-
-    function renderVoucherForm() {
-      const allowed = currentUser && appState?.adminUid === currentUser.uid && activeOrder?.open;
-      if (voucherRoundId !== activeOrder?.id) {
-        voucherRoundId = activeOrder?.id;
-        voucherExpanded = false;
-      }
-      if (!allowed) voucherExpanded = false;
-      $("voucher-section").hidden = !allowed;
-      $("voucher-form").hidden = !allowed || !voucherExpanded;
-      $("toggle-voucher").setAttribute("aria-expanded", String(Boolean(allowed && voucherExpanded)));
-      $("voucher-toggle-label").textContent = voucherExpanded ? "Thu gọn" : activeOrder?.voucher
-        ? `Đang giảm ${activeOrder.voucher.type === "percent" ? `${activeOrder.voucher.value}%` : money(activeOrder.voucher.value)}` : "Thêm voucher";
-      const key = JSON.stringify([activeOrder?.id, activeOrder?.voucher || null]);
-      if (key !== voucherDraftKey) {
-        voucherDraftKey = key;
-        $("voucher-type").value = activeOrder?.voucher?.type || "amount";
-        $("voucher-value").value = activeOrder?.voucher?.value ?? "";
-      }
-      $("save-voucher").disabled = voucherSaving;
-      $("remove-voucher").disabled = voucherSaving || !activeOrder?.voucher;
-      const bill = calculateVoucher(entries, activeOrder?.voucher);
-      $("voucher-status").textContent = bill.unknown ? "Có món chưa có giá: chưa thể tính voucher." : activeOrder?.voucher
-        ? `Đã áp dụng ${activeOrder.voucher.type === "percent" ? `${activeOrder.voucher.value}%` : money(activeOrder.voucher.value)} · Giảm thực tế ${money(bill.discount)}. Tự tính lại khi thêm/hủy món.` : "Chưa áp dụng voucher.";
-    }
-
-    async function saveVoucher(event, remove = false) {
-      event?.preventDefault();
-      if (voucherSaving) return;
-      const orderId = appState?.activeOrderId;
-      if (!currentUser || appState?.adminUid !== currentUser.uid || !activeOrder?.open || !orderId) return showToast("Chỉ admin được sửa voucher khi đợt đặt đang mở.", true);
-      const type = $("voucher-type").value;
-      const raw = $("voucher-value").value;
-      const value = Number(raw);
-      if (!remove && (!raw || !["amount", "percent"].includes(type) || !Number.isFinite(value) || value <= 0 || (type === "percent" ? value > 100 || Math.abs(value * 100 - Math.round(value * 100)) > 0.000001 : !Number.isSafeInteger(value) || value > 10000000000))) return showToast("Nhập số tiền nguyên dương hoặc phần trăm từ 0 đến 100 (tối đa 2 số lẻ).", true);
-      if (!remove && (entries.some(item => item.price == null) || !entries.some(item => item.price > 0))) return showToast("Cần có món đã đặt và đầy đủ giá trước khi áp dụng voucher.", true);
-      voucherSaving = true;
-      renderVoucherForm();
-      try {
-        await runTransaction(db, async transaction => {
-          const orderRef = doc(db, "orders", orderId);
-          const [stateSnapshot, orderSnapshot] = await Promise.all([transaction.get(stateRef), transaction.get(orderRef)]);
-          if (!stateSnapshot.exists() || stateSnapshot.data().adminUid !== currentUser.uid || stateSnapshot.data().activeOrderId !== orderId || !orderSnapshot.exists() || !orderSnapshot.data().open) throw new Error("Đợt đặt đã chốt hoặc bạn không còn là admin.");
-          transaction.update(orderRef, { voucher: remove ? null : { type, value } });
-        });
-        showToast(remove ? "Đã bỏ voucher." : "Đã áp dụng voucher cho cả nhóm.");
-      } catch (error) { handleError(error); }
-      finally { voucherSaving = false; renderVoucherForm(); }
-    }
-
-    function canCancelEntry(entry) {
-      return Boolean(currentUser && activeOrder?.open && appState?.activeOrderId === activeOrder.id
-        && (entry.uid === currentUser.uid || appState.adminUid === currentUser.uid));
-    }
-
-    async function cancelEntry(entryId) {
-      const orderId = appState?.activeOrderId;
-      const entry = entries.find(item => item.id === entryId);
-      if (!entry || !canCancelEntry(entry)) return showToast("Bạn chỉ được hủy món mình đặt khi đợt đặt còn mở.", true);
-      if (cancellingEntries.has(entryId)) return;
-      cancellingEntries.add(entryId);
-      renderEntries();
-      try {
-        if (!await askDialog({ title: "Hủy món này?", message: `${entry.name} · ${entry.drink}${entry.size ? ` · Size ${entry.size}` : ""}. Món sẽ được bỏ khỏi đơn và tổng tiền được cập nhật.`, danger: true, confirmText: "Hủy món" })) return;
-        await runTransaction(db, async transaction => {
-          const entryRef = doc(db, "orders", orderId, "entries", entryId);
-          const [stateSnapshot, orderSnapshot, entrySnapshot] = await Promise.all([
-            transaction.get(stateRef), transaction.get(doc(db, "orders", orderId)), transaction.get(entryRef)
-          ]);
-          if (!stateSnapshot.exists() || stateSnapshot.data().activeOrderId !== orderId || !orderSnapshot.exists() || !orderSnapshot.data().open) throw new Error("Đơn đã chốt hoặc đợt đặt đã thay đổi. Không thể hủy món.");
-          if (!entrySnapshot.exists()) throw new Error("Món này đã được hủy trước đó.");
-          if (!currentUser || (entrySnapshot.data().uid !== currentUser.uid && stateSnapshot.data().adminUid !== currentUser.uid)) throw new Error("Bạn không có quyền hủy món của người khác.");
-          transaction.delete(entryRef);
-        });
-        showToast("Đã hủy món khỏi đơn.");
-      } catch (error) { handleError(error); }
-      finally { cancellingEntries.delete(entryId); renderEntries(); }
-    }
-
-    function renderAdmin() {
-      const area = $("admin-area");
-      const tag = $("admin-tag");
-      if (!currentUser || !appState) {
-        area.innerHTML = `<div class="notice">Đang kết nối với Firebase...</div>`;
-        return;
-      }
-
-      if (!appState.adminUid) {
-        tag.className = "tag gray";
-        tag.textContent = "Đang trống";
-        area.innerHTML = `
-          <div class="notice">Chưa có người điều phối. Bạn có thể nhận quyền admin để nhập menu và mở đợt đặt.</div>
-          <button class="primary full" id="claim-admin" type="button">♛ Nhận quyền admin</button>
-          <div class="admin-id">Tài khoản này: ${escapeHtml(currentUser.uid.slice(0, 12))}…</div>`;
-        $("claim-admin").addEventListener("click", claimAdmin);
-        return;
-      }
-
-      if (appState.adminUid !== currentUser.uid) {
-        tag.className = "tag orange";
-        tag.textContent = "Có admin";
-        const pending = myRequest?.status === "pending";
-        const rejected = myRequest?.status === "rejected";
-        area.innerHTML = `
-          <div class="notice"><strong>${escapeHtml(appState.adminName || "Admin")}</strong> đang điều phối${appState.activeOrderId ? " · đợt đặt đang mở" : ""}. Mỗi thời điểm chỉ có một admin.</div>
-          ${pending
-            ? `<button class="secondary full" id="cancel-request" type="button">Đã gửi yêu cầu · Hủy yêu cầu</button>`
-            : `<button class="primary full" id="request-admin" type="button">✉ ${rejected ? "Gửi lại yêu cầu admin" : "Xin chuyển quyền admin"}</button>`}
-          <div class="admin-id">Tài khoản này: ${escapeHtml(currentUser.uid.slice(0, 12))}…</div>`;
-        $("request-admin")?.addEventListener("click", requestAdmin);
-        $("cancel-request")?.addEventListener("click", cancelAdminRequest);
-        return;
-      }
-
-      tag.className = "tag";
-      tag.textContent = "♛ Bạn là admin";
-      const open = Boolean(appState.activeOrderId);
-      const pendingRequests = requests.filter((request) => request.status === "pending");
-      const requestMarkup = pendingRequests.length
-        ? `<div><div class="field"><label>Yêu cầu chuyển quyền (${pendingRequests.length})</label></div><div class="request-list">${pendingRequests.map((request) => `
-            <div class="request-row"><div class="request-person"><strong>${escapeHtml(request.name)}</strong><span>Đã gửi ${readableDate(request.createdAt)}</span></div><div class="request-actions"><button class="secondary approve-request" data-uid="${escapeHtml(request.uid)}" type="button" ${open ? "disabled" : ""}>Chuyển quyền</button><button class="text-button reject-request" data-uid="${escapeHtml(request.uid)}" type="button">Từ chối</button></div></div>
-          `).join("")}</div>${open ? `<div class="card-subtitle" style="margin-top:7px">Đóng đợt đặt trước khi chuyển quyền admin.</div>` : ""}</div>`
-        : "";
-      if (open && activeOrder?.shopId) selectedShopId = activeOrder.shopId;
-      if (!selectedShop()) selectedShopId = shops()[0]?.id || "";
-      const shop = selectedShop();
-      area.innerHTML = `
-        <div class="field"><label for="shop-select">Chọn quán</label><select id="shop-select" class="control" ${open ? "disabled" : ""}><option value="">Chọn quán</option>${shops().map(item => '<option value="' + escapeHtml(item.id) + '" ' + (item.id === selectedShopId ? 'selected' : '') + '>' + escapeHtml(item.name) + '</option>').join("")}</select></div>
-        <div class="toolbar"><button class="secondary" id="add-shop" type="button">＋ Thêm quán</button><button class="secondary" id="edit-menu" type="button" ${!shop ? "disabled" : ""}>＋ Nhập món / Menu</button></div>
-        <div class="toolbar">${open ? '<button class="danger" id="clear-order" type="button">Xóa đơn hiện tại</button>' : '<button class="primary" id="open-order" type="button" ' + (!shop ? 'disabled' : '') + '>Mở đợt đặt</button>'}</div>
-        ${requestMarkup}
-        ${!open ? '<button class="text-button" id="release-admin" type="button">Nhường quyền admin</button>' : ""}`;
-      $("shop-select").addEventListener("change", event => { selectedShopId = event.target.value; renderAdmin(); });
-      $("edit-menu").addEventListener("click", () => {
-        editorShopId = shop.id;
-        renderMenuDialog();
-        $("menu-dialog").showModal();
-      });
-      $("add-shop").addEventListener("click", addShop);
-      $("open-order")?.addEventListener("click", openOrder);
-      $("clear-order")?.addEventListener("click", clearCurrentOrder);
-      $("release-admin")?.addEventListener("click", releaseAdmin);
-      area.querySelectorAll(".approve-request").forEach((button) => button.addEventListener("click", () => approveRequest(button.dataset.uid)));
-      area.querySelectorAll(".reject-request").forEach((button) => button.addEventListener("click", () => rejectRequest(button.dataset.uid)));
-    }
-
-    function renderMenuDialog() {
-      const shop = shops().find(item => item.id === editorShopId);
-      if (!shop || !currentUser || appState?.adminUid !== currentUser.uid) {
-        if ($("menu-dialog").open) $("menu-dialog").close();
-        $("menu-dialog-area").innerHTML = "";
-        return;
-      }
-      $("menu-dialog-area").innerHTML = menuEditor(shop);
-      $("add-menu-form").addEventListener("submit", addMenuItem);
-      bindBulkEditor(shop);
-    }
-
-    function renderHistory() {
-      $("history-count").textContent = `${history.length} đợt`;
-      if (!history.length) {
-        $("history-area").innerHTML = `<div class="history-empty">Chưa có đợt đặt nào được lưu.</div>`;
-        return;
-      }
-      $("history-area").innerHTML = `<div class="history-list">${history.map((order) => `
-        <div class="history-item"><div><div class="history-date">${readableDate(order.closedAt || order.createdAt)}</div><div class="history-detail">${(order.menu || []).length} món trong menu · ${escapeHtml(order.ownerName || "Admin")}</div></div><button class="text-button history-summary" data-order-id="${escapeHtml(order.id)}" type="button">Xem đơn →</button></div>
-      `).join("")}</div>`;
-      $("history-area").querySelectorAll(".history-summary").forEach((button) => button.addEventListener("click", () => showHistorySummary(button.dataset.orderId)));
-    }
-
-    function render() {
-      const draft = Object.fromEntries(["item-name", "item-price", "item-size", "item-category"].map(id => [id, $(id)?.value]));
-      renderOrderForm();
-      renderEntries();
-      renderAdmin();
-      renderMenuDialog();
-      for (const [id, value] of Object.entries(draft)) {
-        if ($(id) && value !== undefined) $(id).value = value;
-      }
-    }
-
-    function summarize(items) {
-      const byDrink = new Map();
-      for (const item of items) {
-        const key = item.drink + (item.size ? " · Size " + item.size : "") + " · " + money(item.price);
-        const current = byDrink.get(key) || { count: 0, names: [] };
-        current.count += 1;
-        current.names.push(item.name + (item.note ? " (" + item.note + ")" : ""));
-        byDrink.set(key, current);
-      }
-      return [...byDrink.entries()].sort((a, b) => b[1].count - a[1].count || a[0].localeCompare(b[0], "vi"));
-    }
-
-    function showSummaryContent(title, subtitle, items, voucher = null, paymentQr = null) {
-      $("modal-title").textContent = title;
-      $("modal-subtitle").textContent = subtitle;
-      const showPaymentQr = currentUser && appState?.adminUid === currentUser.uid && validPaymentImage(paymentQr?.image);
-      $("summary-payment").hidden = !showPaymentQr;
-      $("summary-payment").innerHTML = showPaymentQr ? `<img src="${paymentQr.image}" alt="QR chuyển khoản gom tiền" width="240" height="240">` : "";
-      const summary = summarize(items);
-      const people = new Map();
-      const bill = calculateVoucher(items, voucher);
-      for (const item of items) {
-        const key = personKey(item);
-        if (!people.has(key)) people.set(key, { name: item.name, key, drinks: new Map() });
-        const drinks = people.get(key).drinks;
-        const drinkKey = JSON.stringify([item.drink, item.size || "", item.price ?? null, item.note || ""]);
-        if (!drinks.has(drinkKey)) drinks.set(drinkKey, { ...item, count: 0 });
-        drinks.get(drinkKey).count++;
-      }
-      $("summary-overview").textContent = `${people.size} người · ${items.length} món · ${summary.length} loại`;
-      $("summary-tools").hidden = !items.length;
-      $("modal-content").innerHTML = items.length
-        ? `<div class="people-summary">${[...people.values()].map((person, index) => {
-          const drinks = [...person.drinks.values()];
-          const count = drinks.reduce((sum, item) => sum + item.count, 0);
-          const total = drinks.reduce((sum, item) => sum + (item.price || 0) * item.count, 0);
-          const unknown = drinks.some(item => item.price == null);
-          const share = bill.people.get(person.key);
-          return `<details class="person-order" ${people.size <= 3 ? "open" : ""}><summary><span class="person-index">${String(index + 1).padStart(2, "0")}</span><span class="person-heading"><strong>${escapeHtml(person.name)}</strong><small>${count} món${unknown ? " · Có món chưa có giá" : ""}</small></span><span class="person-subtotal">${money(share.net)}${unknown ? " *" : ""}</span><span class="person-chevron" aria-hidden="true">⌄</span></summary><div class="person-order-items">${bill.discount ? `<div class="person-voucher"><span>Tiền món <b>${money(share.gross)}</b></span><span>Voucher <b>−${money(share.discount)}</b></span><span>Cần trả <b>${money(share.net)}</b></span></div>` : ""}${drinks.map(item => `<div class="person-order-line"><div class="person-drink"><strong>${escapeHtml(item.drink)}</strong>${item.size ? `<span class="person-size">Size ${escapeHtml(item.size)}</span>` : ""}${item.note ? `<p>${escapeHtml(item.note)}</p>` : ""}${item.count > 1 ? `<small>${money(item.price)} / món</small>` : ""}</div><span class="person-quantity">×${item.count}</span><span class="person-line-price">${money(item.price == null ? null : item.price * item.count)}</span></div>`).join("")}</div></details>`;
-        }).join("")}</div>`
-        : `<div class="empty-state"><div class="empty-icon">🧾</div><div class="empty-title">Đơn chưa có món</div></div>`;
-      $("modal-total").innerHTML = `<div><span>${bill.discount ? "Cả nhóm cần trả" : "Tổng tiền cả nhóm"}</span><small>${bill.discount ? `Tiền món ${money(bill.total)} · Voucher −${money(bill.discount)}` : `${people.size} người · ${items.length} món`}${bill.unknown ? " · * Chưa gồm món chưa có giá; chưa áp dụng voucher" : ""}</small>${bill.discount ? '<small>Giảm theo tỷ lệ tiền món · làm tròn đến đồng</small>' : ""}</div><strong>${money(bill.net)}</strong>`;
-      $("summary-scroll").scrollTop = 0;
-      if (!$("summary-modal").open) $("summary-modal").showModal();
-    }
-
-    async function showHistorySummary(orderId) {
-      try {
-        const snapshot = await getDocs(collection(db, "orders", orderId, "entries"));
-        const order = history.find((item) => item.id === orderId);
-        const items = snapshot.docs.map((item) => item.data());
-        showSummaryContent("Tổng hợp đơn đã lưu", readableDate(order?.closedAt || order?.createdAt), items, order?.voucher, order?.paymentQr);
-      } catch (error) {
-        handleError(error);
-      }
-    }
-
-    async function loadCaptureRenderer() {
-      if (!captureRendererPromise) {
-        captureRendererPromise = import("https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/+esm")
-          .then(module => module.default)
-          .catch(error => { captureRendererPromise = null; throw error; });
-      }
-      return captureRendererPromise;
-    }
-
-    function createSummaryCapture() {
-      // A separate, fully expanded copy keeps the on-screen form untouched.
-      const host = document.createElement("div");
-      host.className = "summary-dialog summary-capture";
-      host.setAttribute("aria-hidden", "true");
-      const form = $("summary-modal").querySelector(".modal").cloneNode(true);
-      form.querySelectorAll("button").forEach(button => button.remove());
-      form.querySelectorAll("details").forEach(details => { details.open = true; });
-      // Avoid duplicate IDs and include every row without a scroll viewport.
-      form.querySelectorAll("[id]").forEach(element => element.removeAttribute("id"));
-      form.querySelectorAll("[tabindex]").forEach(element => element.removeAttribute("tabindex"));
-      host.append(form);
-      document.body.append(host);
-      return host;
-    }
-
-    async function captureSummary() {
-      if (summaryCapturing) return;
-      if (!globalThis.navigator?.clipboard?.write || typeof ClipboardItem === "undefined") {
-        return showToast("Trình duyệt chưa hỗ trợ copy ảnh. Hãy mở web bằng HTTPS trên Chrome, Edge hoặc Safari mới.", true);
-      }
-      summaryCapturing = true;
-      const button = $("capture-summary");
-      button.disabled = true;
-      button.textContent = "Đang chụp…";
-      let host;
-      try {
-        // Freeze the displayed data immediately, even if the library loads slowly.
-        host = createSummaryCapture();
-        const imagePromise = (async () => {
-        const renderer = await loadCaptureRenderer();
-        if (document.fonts?.ready) await document.fonts.ready;
-        await Promise.all([...host.querySelectorAll("img")].map(image => image.decode()));
-        const width = Math.ceil(host.getBoundingClientRect().width);
-        const height = Math.ceil(host.scrollHeight);
-        // Fit long orders into one PNG without exceeding canvas dimensions/area.
-        const scale = Math.min(2, 16000 / height, 16000 / width, Math.sqrt(24000000 / (width * height)));
-        const canvas = await renderer(host, {
-          backgroundColor: "#fffefa", width, height, scale,
-          windowWidth: 1100, windowHeight: height,
-          scrollX: 0, scrollY: 0, logging: false
-        });
-        const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
-        if (!blob) throw new Error("Không tạo được ảnh. Hãy thử chụp lại.");
-        return blob;
-        })();
-        // Request clipboard access within the click, before rendering finishes.
-        // Promise-backed PNG data preserves user activation on Safari too.
-        imagePromise.catch(() => {});
-        try {
-          await navigator.clipboard.write([new ClipboardItem({ "image/png": imagePromise })]);
-        } finally {
-          // Do not remove the export copy while the renderer still uses it.
-          await imagePromise.catch(() => {});
-        }
-        showToast("Đã copy ảnh toàn bộ form. Nhấn Ctrl+V hoặc Dán để gửi ảnh.");
-      } catch (error) {
-        console.error(error);
-        showToast(error.name === "NotAllowedError"
-          ? "Trình duyệt chưa cho phép copy ảnh. Cho phép truy cập clipboard rồi bấm Chụp hình lại."
-          : "Không copy được ảnh. Kiểm tra kết nối mạng rồi thử lại.", true);
-      } finally {
-        host?.remove();
-        summaryCapturing = false;
-        button.disabled = false;
-        button.textContent = "▣ Chụp hình";
-      }
-    }
-
-    async function submitOrder() {
-      if (orderSubmitting) return;
-      const name = displayName();
-      if (!name) return showToast("Bạn hãy nhập tên trước nhé.", true);
-      const selection = [...orderCart].map(([id, item]) => ({ id, ...item, note: item.note.trim() }));
-      const quantity = cartQuantity();
-      if (!selection.length || quantity < 1 || quantity > MAX_ORDER_QUANTITY || selection.some(item => !Number.isInteger(item.quantity) || item.quantity < 1 || item.note.length > 300)) return showToast("Chọn món và nhập số lượng hợp lệ, tối đa 50 món mỗi lần.", true);
-      const orderId = appState?.activeOrderId;
-      if (!orderId || !currentUser) return showToast("Đợt đặt vừa đóng hoặc chưa kết nối. Hãy kiểm tra lại.", true);
-      const uid = currentUser.uid;
-      const menuAtClick = normalizeMenu(activeOrder?.menu);
-      const writes = selection.flatMap(item => Array.from({ length: item.quantity }, () => ({
-        selected: item, ref: doc(collection(db, "orders", orderId, "entries"))
-      })));
-      orderSubmitting = true;
-      renderOrderForm();
-      try {
-        await runTransaction(db, async (transaction) => {
-          const [stateSnapshot, orderSnapshot] = await Promise.all([
-            transaction.get(stateRef),
-            transaction.get(doc(db, "orders", orderId))
-          ]);
-          if (!stateSnapshot.exists() || stateSnapshot.data().activeOrderId !== orderId ||
-              !orderSnapshot.exists() || !orderSnapshot.data().open) {
-            throw new Error("Đợt đặt đã kết thúc. Vui lòng kiểm tra đơn hiện tại.");
+      const remove = element("button", "×", "slot-remove");
+      remove.disabled = !canWrite;
+      remove.setAttribute("aria-label", "Bỏ " + item.drinkName);
+      remove.onclick = () => {
+        const round = order.round;
+        return update(state => {
+          if (state.round !== round || state.closed || state.entries[index]?.id !== item.id) {
+            throw new Error("Món này đã thay đổi. Vui lòng kiểm tra lại khay.");
           }
-          const currentMenu = normalizeMenu(orderSnapshot.data().menu);
-          for (const { selected, ref } of writes) {
-            const item = currentMenu.find(item => item.id === selected.id);
-            const original = menuAtClick.find(item => item.id === selected.id);
-            if (!item || !original || item.price !== original.price || item.name !== original.name || (item.size || "") !== (original.size || "")) throw new Error("Menu hoặc giá món đã thay đổi. Hãy kiểm tra lại trước khi thêm vào đơn.");
-            transaction.set(ref, { uid, name, drink: item.name, size: item.size || "", price: item.price, note: selected.note, createdAt: serverTimestamp() });
-          }
-        });
-        if (appState?.activeOrderId === orderId) orderCart.clear();
-        showToast(`Đã thêm ${quantity} món vào đơn!`);
-      } catch (error) {
-        handleError(error);
-      } finally { orderSubmitting = false; renderOrderForm(); }
+          const entries = { ...state.entries };
+          delete entries[index];
+          return { ...state, entries };
+        }, "Đã bỏ món.");
+      };
+      slot.append(actions, remove);
     }
-
-    async function claimAdmin() {
-      const name = displayName();
-      if (!name) return showToast("Nhập tên của bạn trước khi nhận quyền admin nhé.", true);
-      try {
-        await runTransaction(db, async (transaction) => {
-          const snapshot = await transaction.get(stateRef);
-          if (!snapshot.exists()) throw new Error("Đang khởi tạo dữ liệu. Thử lại sau giây lát.");
-          if (snapshot.data().adminUid) throw new Error("Đã có admin. Bạn có thể gửi yêu cầu chuyển quyền.");
-          transaction.update(stateRef, { adminUid: currentUser.uid, adminName: name });
-        });
-        showToast("Bạn đã trở thành admin.");
-      } catch (error) { handleError(error); }
+    return slot;
+  });
+  $("tray").replaceChildren(...slots);
+  renderReceipt(shop);
+}
+async function update(change, success) {
+  if (!store || !online || busy) return;
+  busy = true;
+  render();
+  try {
+    await store.update(change);
+    notice(success);
+  } catch (error) {
+    notice(error.code ? "Không lưu được đơn. Kiểm tra kết nối và quyền Firebase rồi thử lại." : error.message, "error");
+  } finally {
+    busy = false;
+    render();
+  }
+}
+function addDrink(drink, shopId, round, index) {
+  const person = $("person").value.trim();
+  if (!person) {
+    notice("Nhập tên của bạn trước khi đặt món.", "error");
+    $("person").focus();
+    return;
+  }
+  localStorage.setItem("drink-person", person);
+  const item = { id: crypto.randomUUID(), uid: store.userId, person, drinkId: drink.id,
+    drinkName: drink.name, price: drink.price, image: drink.image };
+  return update(state => {
+    if (state.round !== round || state.shopId !== shopId || state.closed) {
+      throw new Error("Đơn đã đổi quán hoặc đã chốt. Vui lòng xem lại menu.");
     }
-
-    async function requestAdmin() {
-      const name = displayName();
-      if (!name) return showToast("Nhập tên của bạn để gửi yêu cầu nhé.", true);
-      try {
-        await setDoc(doc(db, "adminRequests", currentUser.uid), {
-          uid: currentUser.uid, name, status: "pending", createdAt: serverTimestamp()
-        });
-        showToast("Đã gửi yêu cầu chuyển quyền admin.");
-      } catch (error) { handleError(error); }
+    const slot = index ?? Array.from({ length: state.capacity }, (_, position) => position)
+      .find(position => !state.entries[position]);
+    if (slot === undefined || slot >= state.capacity || state.entries[slot]) {
+      throw new Error("Ô này đã có món hoặc khay đã đầy.");
     }
-
-    async function cancelAdminRequest() {
-      try {
-        await runTransaction(db, async (transaction) => {
-          const ref = doc(db, "adminRequests", currentUser.uid);
-          const snapshot = await transaction.get(ref);
-          if (snapshot.exists() && snapshot.data().status === "pending") transaction.delete(ref);
-        });
-        showToast("Đã hủy yêu cầu.");
-      } catch (error) { handleError(error); }
+    return { ...state, entries: { ...state.entries, [slot]: item } };
+  }, "Đã đặt " + drink.name + " cho " + person + ".");
+}
+function resetOrder(shopId, expected) {
+  const round = crypto.randomUUID();
+  return update(state => {
+    if (state.round !== expected.round || state.closed !== expected.closed ||
+        JSON.stringify(items(state).map(item => item.id).sort()) !==
+        JSON.stringify(items(expected).map(item => item.id).sort())) {
+      throw new Error("Đơn vừa thay đổi. Hãy kiểm tra khay và xác nhận lại.");
     }
-
-    async function openOrder() {
-      const shop = selectedShop();
-      if (!shop) return showToast("Hãy chọn quán.", true);
-      try {
-        const orderRef = doc(ordersRef);
-        await runTransaction(db, async (transaction) => {
-          const snapshot = await transaction.get(stateRef);
-          if (!snapshot.exists() || snapshot.data().adminUid !== currentUser.uid) throw new Error("Bạn không còn là admin.");
-          if (snapshot.data().activeOrderId) throw new Error("Đã có một đợt đặt đang mở.");
-          transaction.set(orderRef, {
-            ownerUid: currentUser.uid, ownerName: snapshot.data().adminName || displayName(),
-            shopId: shop.id, shopName: shop.name, menu: (snapshot.data().shops || []).find(item => item.id === shop.id)?.menu || [], open: true, createdAt: serverTimestamp(), closedAt: null
-          });
-          transaction.update(stateRef, { activeOrderId: orderRef.id });
-        });
-
-        showToast("Đã mở đợt đặt. Mọi người có thể chọn món!");
-      } catch (error) {
-        if (error.code === "permission-denied") {
-          showToast("Chưa có quyền mở đợt đặt. Bổ sung nội dung firestore-round-rules.txt vào Rules hiện tại rồi Publish trên Firebase.", true);
-        } else handleError(error);
+    return { ...state, shopId, round, closed: false, entries: {} };
+  }, "Đã mở đơn cho " + shops.find(shop => shop.id === shopId).name + ".");
+}
+async function copy(value) {
+  try {
+    await navigator.clipboard.writeText(value);
+    notice("Đã sao chép.");
+  } catch {
+    $("copy-text").value = value;
+    $("copy-dialog").showModal();
+    $("copy-text").select();
+  }
+}
+function confirmAction(title, message, action) {
+  const dialog = $("confirm-dialog");
+  $("confirm-title").textContent = title;
+  $("confirm-message").textContent = message;
+  $("confirm-action").textContent = action;
+  dialog.returnValue = "";
+  return new Promise(resolve => {
+    dialog.addEventListener("close", () => resolve(dialog.returnValue === "confirm"), { once: true });
+    dialog.showModal();
+  });
+}
+function openNote(index, item) {
+  const round = order.round;
+  $("note-drink").textContent = item.drinkName + " · " + item.person;
+  $("note-input").value = item.note ?? "";
+  $("note-form").onsubmit = event => {
+    if (event.submitter.value === "cancel") return;
+    event.preventDefault();
+    const note = $("note-input").value.trim();
+    $("note-dialog").close();
+    return update(state => {
+      const current = state.entries[index];
+      if (state.round !== round || state.closed || current?.id !== item.id ||
+          current.uid !== store.userId || (current.note ?? "") !== (item.note ?? "")) {
+        throw new Error("Món hoặc ghi chú vừa thay đổi. Hãy mở lại ô trong khay.");
       }
+      return { ...state, entries: { ...state.entries, [index]: { ...current, note } } };
+    }, note ? "Đã lưu ghi chú." : "Đã xóa ghi chú.");
+  };
+  $("note-dialog").showModal();
+  $("note-input").focus();
+}
+function openToppings(index, item, toppings) {
+  const round = order.round;
+  const selected = new Set(itemToppings(item).map(topping => topping.id));
+  const options = $("topping-options");
+  $("topping-drink").textContent = item.drinkName + " · " + item.person;
+  const updatePrice = () => {
+    $("topping-total").textContent = money.format(toppingPrice(toppings.filter(topping => selected.has(topping.id))));
+  };
+  options.replaceChildren(element("legend", "Chọn topping cho món này"), ...toppings.map(topping => {
+    const label = element("label", undefined, "topping-option");
+    const checkbox = element("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = selected.has(topping.id);
+    checkbox.onchange = () => {
+      if (checkbox.checked) selected.add(topping.id);
+      else selected.delete(topping.id);
+      updatePrice();
+    };
+    const image = element("img");
+    image.src = "./image/my-coffee/" + topping.id + ".jpg";
+    image.alt = "";
+    label.append(checkbox, image, element("span", topping.name), element("strong", money.format(topping.price)));
+    return label;
+  }));
+  updatePrice();
+  $("topping-form").onsubmit = event => {
+    if (event.submitter.value === "cancel") return;
+    event.preventDefault();
+    $("topping-dialog").close();
+    return update(state => {
+      const current = state.entries[index];
+      if (state.round !== round || state.closed || current?.id !== item.id ||
+          current.uid !== store.userId || toppingKey(current) !== toppingKey(item)) {
+        throw new Error("Món hoặc topping vừa thay đổi. Hãy mở lại ô trong khay.");
+      }
+      const nextToppings = toppings.filter(topping => selected.has(topping.id));
+      return { ...state, entries: { ...state.entries, [index]: { ...current, toppings: nextToppings } } };
+    }, "Đã lưu topping.");
+  };
+  $("topping-dialog").showModal();
+}
+$("shop").append(...shops.map(shop => new Option(shop.name, shop.id)));
+$("person").value = localStorage.getItem("drink-person") ?? "";
+$("shop").onchange = render;
+$("shop-form").onsubmit = async event => {
+  event.preventDefault();
+  const newShop = $("shop").value;
+  if (newShop === order.shopId) return;
+  const expected = order;
+  const count = items(expected).length;
+  if (count && !await confirmAction("Đổi quán?", "Thao tác này sẽ hủy " + count + " phần trong đơn hiện tại.", "Đổi quán")) {
+    $("shop").value = order.shopId;
+    render();
+    return;
+  }
+  return resetOrder(newShop, expected);
+};
+$("capacity-form").onsubmit = event => {
+  event.preventDefault();
+  const capacity = $("capacity").valueAsNumber;
+  const round = order.round;
+  update(state => {
+    if (state.closed || state.round !== round) throw new Error("Đơn đã thay đổi.");
+    if (Object.keys(state.entries).some(index => Number(index) >= capacity)) {
+      throw new Error("Có món ở các ô sẽ bị cắt. Hãy bỏ các món ở cuối khay trước.");
     }
+    return { ...state, capacity };
+  }, "Đã lưu số ô.");
+};
+$("close-order").onclick = async () => {
+  const round = order.round;
+  if (order.closed) {
+    const expected = order;
+    if (await confirmAction("Mở đơn mới?", "Bill hiện tại sẽ được xóa khỏi khay. Hãy sao chép bill trước nếu cần gửi quán.", "Mở đơn mới")) {
+      return resetOrder(expected.shopId, expected);
+    }
+    return;
+  }
+  update(state => {
+    if (state.round !== round || state.closed || !items(state).length) {
+      throw new Error("Đơn đã thay đổi. Vui lòng kiểm tra lại khay.");
+    }
+    return { ...state, closed: true };
+  }, "Đã chốt đơn. Bạn có thể sao chép bill gửi quán.");
+};
+$("copy-bill").onclick = () => copy([
+  "Đơn văn phòng · " + (activeShop()?.name ?? order.shopId),
+  ...receiptGroups(order).flatMap(person => ["", person.name, ...person.drinks.map(item =>
+    item.quantity + " × " + item.drinkName +
+    (itemToppings(item).length ? " (+ " + toppingLabel(item) + ")" : "") +
+    " · " + money.format(item.quantity * itemPrice(item)) +
+    (item.note ? " — " + item.note.replace(/\s+/g, " ") : "")
+  )]),
+  "",
+  "Tổng: " + items(order).length + " phần · " + total(),
+].join("\n"));
+$("share").onclick = () => copy(url.href);
+$("prev").onclick = () => $("drinks").scrollBy({ left: -330, behavior: "smooth" });
+$("next").onclick = () => $("drinks").scrollBy({ left: 330, behavior: "smooth" });
+const drinkMenu = $("drinks");
+function trayTarget(x, y) {
+  const target = document.elementFromPoint(x, y);
+  if (!$("tray").contains(target)) return null;
+  return target.closest(".slot") ?? $("tray");
+}
+function refreshDrinkDrag(gesture) {
+  gesture.ghost.style.transform = "translate(" + gesture.x + "px, " + gesture.y + "px) translate(-50%, -50%)";
+  const target = trayTarget(gesture.x, gesture.y);
+  if (target !== gesture.target) {
+    gesture.target?.classList.remove("over");
+    target?.classList.add("over");
+    gesture.target = target;
+  }
+}
+function scrollDuringDrinkDrag() {
+  const gesture = menuGesture;
+  if (gesture?.mode !== "order") return;
+  const edge = 74;
+  const distance = gesture.y - (window.innerHeight - edge);
+  if (distance > 0) window.scrollBy(0, Math.min(22, distance / 4));
+  else if (gesture.y < edge) window.scrollBy(0, -Math.min(22, (edge - gesture.y) / 4));
+  refreshDrinkDrag(gesture);
+  gesture.frame = requestAnimationFrame(scrollDuringDrinkDrag);
+}
+drinkMenu.onpointerdown = event => {
+  if (!event.isPrimary || event.button !== 0 || menuGesture ||
+      event.target.closest("button, select, input, a") ||
+      event.clientY > drinkMenu.getBoundingClientRect().top + drinkMenu.clientTop + drinkMenu.clientHeight) return;
+  const photo = event.target.closest(".photo");
+  menuGesture = {
+    id: event.pointerId, startX: event.clientX, startY: event.clientY,
+    x: event.clientX, y: event.clientY, scroll: drinkMenu.scrollLeft,
+    pageY: window.scrollY, photo, mode: "", touch: event.pointerType === "touch",
+  };
+};
+window.addEventListener("pointermove", event => {
+  const gesture = menuGesture;
+  if (gesture?.id !== event.pointerId) return;
+  gesture.x = event.clientX;
+  gesture.y = event.clientY;
+  const dx = gesture.x - gesture.startX;
+  const dy = gesture.y - gesture.startY;
+  if (!gesture.mode) {
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 9) return;
+    if (Math.abs(dx) >= Math.abs(dy)) {
+      gesture.mode = "scroll";
+      drinkMenu.classList.add("is-scrolling");
+    } else if (dy > 0 && photoOrders.has(gesture.photo) && drinkMenu.classList.contains("can-order")) {
+      gesture.mode = "order";
+      gesture.selection = photoOrders.get(gesture.photo)();
+      gesture.ghost = element("img", undefined, "drink-ghost");
+      gesture.ghost.src = gesture.photo.currentSrc || gesture.photo.src;
+      gesture.ghost.alt = "";
+      document.body.append(gesture.ghost);
+      scrollDuringDrinkDrag();
+    } else {
+      gesture.mode = "page";
+    }
+    drinkMenu.setPointerCapture(event.pointerId);
+  }
+  if (gesture.mode === "scroll") drinkMenu.scrollLeft = gesture.scroll - dx;
+  if (gesture.mode === "order") refreshDrinkDrag(gesture);
+  if (gesture.mode === "page" && gesture.touch) window.scrollTo(0, gesture.pageY - dy);
+});
+function finishMenuGesture(event, released) {
+  const gesture = menuGesture;
+  if (gesture?.id !== event.pointerId) return;
+  menuGesture = undefined;
+  drinkMenu.classList.remove("is-scrolling");
+  if (gesture.mode !== "order") return;
+  cancelAnimationFrame(gesture.frame);
+  gesture.ghost.remove();
+  gesture.target?.classList.remove("over");
+  if (!released) return;
+  const target = trayTarget(event.clientX, event.clientY);
+  if (!target) return;
+  const { drink, shopId, round } = gesture.selection;
+  addDrink(drink, shopId, round, target.dataset.slot === undefined ? undefined : Number(target.dataset.slot));
+}
+window.addEventListener("pointerup", event => finishMenuGesture(event, true));
+window.addEventListener("pointercancel", event => finishMenuGesture(event, false));
+drinkMenu.addEventListener("lostpointercapture", event => finishMenuGesture(event, false));
+function receive(state, connected) {
+  if (state.shopId !== order.shopId && shops.some(shop => shop.id === state.shopId)) {
+    $("shop").value = state.shopId;
+  }
+  order = state;
+  online = connected;
+  render();
+}
+function fail(error) {
+  online = false;
+  render();
+  notice("Firebase: " + (error.code ?? error.message) + ". Xem hướng dẫn thiết lập hoặc mở chế độ thử.");
+}
 
-    async function updateShops(change) {
-      await runTransaction(db, async transaction => {
-        const snapshot = await transaction.get(stateRef);
-        if (!snapshot.exists() || snapshot.data().adminUid !== currentUser.uid) throw new Error("Bạn không còn là admin.");
-        const data = snapshot.data();
-        const orderRef = data.activeOrderId ? doc(db, "orders", data.activeOrderId) : null;
-        const order = orderRef ? await transaction.get(orderRef) : null;
-        const updated = change(data.shops || []);
-        transaction.update(stateRef, { shops: updated });
-        if (order?.exists() && order.data().open) {
-          const shop = updated.find(item => item.id === order.data().shopId);
-          if (shop) transaction.update(orderRef, { menu: shop.menu });
-        }
+function renderPhotos(photos) {
+  galleryReady = true;
+  syncPhotoForm();
+  $("gallery-status").textContent = photos.length ? "" : "Chưa có ảnh nào trong phòng.";
+  $("gallery-more").hidden = photos.length <= photoLimit;
+  $("gallery-items").replaceChildren(...photos.slice(0, photoLimit).map(photo => {
+    const card = element("figure", undefined, "gallery-card");
+    const open = element("button");
+    open.type = "button";
+    open.setAttribute("aria-label", photo.message ? "Xem ảnh: " + photo.message : "Xem ảnh chia sẻ");
+    const image = element("img");
+    image.loading = "lazy";
+    image.src = photo.image;
+    image.alt = "";
+    open.append(image);
+    open.onclick = () => {
+      $("large-photo").src = photo.image;
+      $("large-message").textContent = photo.message;
+      $("large-message").hidden = !photo.message;
+      $("photo-dialog").showModal();
+    };
+    card.append(open);
+    if (photo.message) card.append(element("figcaption", photo.message));
+    return card;
+  }));
+}
+
+const readDemoPhotos = () => JSON.parse(localStorage.getItem(demoPhotosKey) ?? "[]");
+function watchGallery() {
+  stopPhotoListener?.();
+  if (demo) {
+    renderPhotos(readDemoPhotos());
+    return;
+  }
+  stopPhotoListener = store.watchPhotos(photoLimit + 1, renderPhotos, error => {
+    galleryReady = false;
+    $("upload-photo").disabled = true;
+    $("gallery-status").textContent = "Không tải được ảnh (" + error.code + "). Kiểm tra kết nối và rules Firestore.";
+  });
+}
+
+async function preparePhoto(file) {
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+  } catch {
+    throw new Error("Không đọc được ảnh này. Hãy chọn tệp ảnh khác.");
+  }
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("2d");
+  try {
+    for (const size of [1000, 800, 600, 400, 200]) {
+      const scale = Math.min(1, size / Math.max(bitmap.width, bitmap.height));
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      context.fillStyle = "#fff";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const image = canvas.toDataURL("image/jpeg", .76);
+      if (image.length <= 180000 && image.startsWith("data:image/jpeg;base64,")) return image;
+    }
+    throw new Error("Không thể thu nhỏ ảnh. Hãy chọn tệp ảnh khác.");
+  } finally {
+    bitmap.close();
+  }
+}
+
+function syncPhotoForm() {
+  $("upload-photo").disabled = !selectedPhoto || !galleryReady || postingPhoto;
+  for (const id of ["photo-file", "paste-photo", "clear-photo"]) $(id).disabled = postingPhoto;
+}
+
+function selectPhoto(file) {
+  if (postingPhoto) return;
+  if (file && (!supportedPhotos.includes(file.type) || file.size > 15 * 1024 * 1024)) {
+    $("paste-help").textContent = "Chọn ảnh JPG, PNG, WebP hoặc AVIF tối đa 15 MB.";
+    return;
+  }
+  photoSelection++;
+  selectedPhoto = file;
+  $("photo-file").value = "";
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  previewUrl = file ? URL.createObjectURL(file) : undefined;
+  if (previewUrl) $("preview-image").src = previewUrl;
+  else $("preview-image").removeAttribute("src");
+  $("photo-preview").hidden = !file;
+  $("paste-help").textContent = file ? "Ảnh đã sẵn sàng. Bạn có thể thêm lời nhắn rồi đăng." : pasteHelp;
+  syncPhotoForm();
+}
+
+$("photo-file").onchange = () => {
+  const file = $("photo-file").files[0];
+  if (file) selectPhoto(file);
+};
+$("clear-photo").onclick = () => selectPhoto();
+$("gallery").onpaste = event => {
+  if (postingPhoto) return;
+  const files = Array.from(event.clipboardData?.files ?? []);
+  const item = Array.from(event.clipboardData?.items ?? [])
+    .find(item => item.kind === "file" && item.type.startsWith("image/"));
+  const image = files.find(file => file.type.startsWith("image/")) ?? item?.getAsFile();
+  if (!image) return;
+  event.preventDefault();
+  selectPhoto(image);
+};
+$("paste-photo").onclick = async () => {
+  const selection = ++photoSelection;
+  try {
+    const items = await navigator.clipboard.read();
+    for (const item of items) {
+      const type = item.types.find(type => supportedPhotos.includes(type));
+      if (!type) continue;
+      const image = await item.getType(type);
+      if (selection === photoSelection && !postingPhoto) selectPhoto(image);
+      return;
+    }
+    if (selection === photoSelection) $("paste-help").textContent = "Chưa tìm thấy ảnh đã sao chép. Hãy sao chép ảnh rồi thử lại.";
+  } catch {
+    if (selection === photoSelection) $("paste-help").textContent = "Nhấn Ctrl+V / ⌘V ngay tại đây để dán ảnh.";
+  }
+};
+
+$("photo-form").onsubmit = async event => {
+  event.preventDefault();
+  const file = selectedPhoto;
+  if (!file || postingPhoto || !galleryReady) return;
+  postingPhoto = true;
+  syncPhotoForm();
+  const message = $("photo-message").value.trim();
+  try {
+    const photo = { image: await preparePhoto(file), message };
+    if (demo) {
+      await navigator.locks.request(demoPhotosKey, () => {
+        localStorage.setItem(demoPhotosKey, JSON.stringify([photo, ...readDemoPhotos()].slice(0, 20)));
       });
+      watchGallery();
+    } else {
+      await store.postPhoto(photo);
     }
-    async function addShop() {
-      const name = await askDialog({ title: "Thêm quán mới", message: "Lưu quán yêu thích và tạo menu riêng cho những lần đặt sau.", input: true, confirmText: "Thêm quán" });
-      if (!name) return;
-      if (name.length > 100) return showToast("Tên quán tối đa 100 ký tự.", true);
-      const id = doc(ordersRef).id;
-      try {
-        await updateShops(items => {
-          if (items.some(item => item.name.toLocaleLowerCase("vi") === name.toLocaleLowerCase("vi"))) throw new Error("Quán này đã có trong danh sách.");
-          return [...items, { id, name, menu: [] }];
-        });
-        if (!appState.activeOrderId) selectedShopId = id;
-        renderAdmin();
-        showToast("Đã thêm quán.");
-      } catch (error) { handleError(error); }
-    }
-    async function addMenuItem(event) {
-      event.preventDefault();
-      const shopId = editorShopId;
-      const name = $("item-name").value.trim();
-      const rawPrice = $("item-price").value;
-      const price = Number(rawPrice);
-      const size = $("item-size").value.trim();
-      const category = $("item-category").value.trim() || "Món khác";
-      if (!name || !rawPrice || !Number.isSafeInteger(price) || price < 0 || price > 100000000) return showToast("Nhập tên món và giá hợp lệ.", true);
-      const item = { id: doc(ordersRef).id, name, price, size, category };
-      try {
-        await updateShops(items => items.map(shop => {
-          if (shop.id !== shopId) return shop;
-          if (shop.menu.length >= 100) throw new Error("Mỗi quán tối đa 100 món.");
-          return { ...shop, menu: [...shop.menu, item] };
-        }));
-        if (editorShopId === shopId) {
-          for (const id of ["item-name", "item-price", "item-size"]) if ($(id)) $(id).value = "";
-        }
-        showToast("Đã thêm món vào menu quán.");
-      } catch (error) { handleError(error); }
-    }
-
-    async function closeOrder() {
-      if (!await askDialog({ title: "Chốt đơn, cùng uống thôi!", message: "Sau khi chốt, đợt đặt sẽ ngừng nhận món mới và đơn được lưu vào lịch sử.", confirmText: "Chốt đơn" })) return;
-      const orderId = appState?.activeOrderId;
-      if (!orderId) return;
-      try {
-        await runTransaction(db, async (transaction) => {
-          const stateSnapshot = await transaction.get(stateRef);
-          const orderRef = doc(db, "orders", orderId);
-          const orderSnapshot = await transaction.get(orderRef);
-          if (!stateSnapshot.exists() || stateSnapshot.data().adminUid !== currentUser.uid ||
-              stateSnapshot.data().activeOrderId !== orderId ||
-              !orderSnapshot.exists() || !orderSnapshot.data().open) throw new Error("Đợt đặt đã thay đổi. Hãy tải lại.");
-          transaction.update(orderRef, { open: false, closedAt: serverTimestamp() });
-          transaction.update(stateRef, { activeOrderId: null });
-        });
-        showToast("Đã chốt đơn và lưu vào lịch sử.");
-      } catch (error) { handleError(error); }
-    }
-
-    async function clearCurrentOrder() {
-      if (!await askDialog({ title: "Xóa đơn hiện tại?", message: "Toàn bộ món mọi người đã đặt trong đợt này sẽ bị xóa. Bạn không thể hoàn tác thao tác này.", danger: true, confirmText: "Xóa toàn bộ món" })) return;
-      const orderId = appState?.activeOrderId;
-      if (!orderId) return;
-      try {
-        const stateSnapshot = await getDoc(stateRef);
-        const orderSnapshot = await getDoc(doc(db, "orders", orderId));
-        if (!stateSnapshot.exists() || stateSnapshot.data().adminUid !== currentUser.uid ||
-            stateSnapshot.data().activeOrderId !== orderId || !orderSnapshot.exists() || !orderSnapshot.data().open) {
-          throw new Error("Bạn không còn quyền xóa đơn hiện tại.");
-        }
-        const snapshot = await getDocs(collection(db, "orders", orderId, "entries"));
-        if (snapshot.empty) return showToast("Đơn hiện tại chưa có món nào để xóa.");
-        const docs = snapshot.docs;
-        for (let start = 0; start < docs.length; start += 450) {
-          const batch = writeBatch(db);
-          docs.slice(start, start + 450).forEach((item) => batch.delete(item.ref));
-          await batch.commit();
-        }
-        showToast(`Đã xóa ${docs.length} món khỏi đơn hiện tại.`);
-      } catch (error) { handleError(error); }
-    }
-
-    async function approveRequest(uid) {
-      if (!await askDialog({ title: "Chuyển người điều phối?", message: "Người được chọn sẽ tiếp quản menu và các đợt đặt. Bạn sẽ trở về vai trò người đặt món.", confirmText: "Chuyển quyền" })) return;
-      try {
-        await runTransaction(db, async (transaction) => {
-          const requestRef = doc(db, "adminRequests", uid);
-          const [stateSnapshot, requestSnapshot] = await Promise.all([
-            transaction.get(stateRef), transaction.get(requestRef)
-          ]);
-          if (!stateSnapshot.exists() || stateSnapshot.data().adminUid !== currentUser.uid ||
-              stateSnapshot.data().activeOrderId) throw new Error("Đóng đợt đặt trước khi chuyển quyền.");
-          if (!requestSnapshot.exists() || requestSnapshot.data().status !== "pending") throw new Error("Yêu cầu không còn hiệu lực.");
-          transaction.update(stateRef, { adminUid: uid, adminName: requestSnapshot.data().name });
-          transaction.update(requestRef, { status: "approved" });
-        });
-        showToast("Đã chuyển quyền admin.");
-      } catch (error) { handleError(error); }
-    }
-
-    async function rejectRequest(uid) {
-      try {
-        const requestRef = doc(db, "adminRequests", uid);
-        await runTransaction(db, async (transaction) => {
-          const stateSnapshot = await transaction.get(stateRef);
-          const requestSnapshot = await transaction.get(requestRef);
-          if (!stateSnapshot.exists() || stateSnapshot.data().adminUid !== currentUser.uid ||
-              !requestSnapshot.exists() || requestSnapshot.data().status !== "pending") throw new Error("Yêu cầu không còn hiệu lực.");
-          transaction.update(requestRef, { status: "rejected" });
-        });
-        showToast("Đã từ chối yêu cầu.");
-      } catch (error) { handleError(error); }
-    }
-
-    async function releaseAdmin() {
-      if (!await askDialog({ title: "Nhường quyền admin?", message: "Sau khi bạn nhường quyền, một thành viên khác có thể nhận quyền điều phối đợt đặt.", confirmText: "Nhường quyền" })) return;
-      try {
-        await runTransaction(db, async (transaction) => {
-          const snapshot = await transaction.get(stateRef);
-          if (!snapshot.exists() || snapshot.data().adminUid !== currentUser.uid) throw new Error("Bạn không còn là admin.");
-          if (snapshot.data().activeOrderId) throw new Error("Hãy kết thúc đợt đặt đang mở trước.");
-          transaction.update(stateRef, { adminUid: null, adminName: null });
-        });
-        showToast("Đã nhường quyền admin.");
-      } catch (error) { handleError(error); }
-    }
-
-    $("voucher-form").addEventListener("submit", saveVoucher);
-    $("payment-file").addEventListener("change", choosePaymentImage);
-    $("payment-form").addEventListener("paste", pastePaymentImage);
-    $("payment-form").addEventListener("submit", savePaymentQr);
-    $("remove-payment").addEventListener("click", () => savePaymentQr(null, true));
-    $("toggle-voucher").addEventListener("click", () => {
-      voucherExpanded = !voucherExpanded;
-      renderVoucherForm();
-    });
-    $("remove-voucher").addEventListener("click", () => saveVoucher(null, true));
-    $("voucher-type").addEventListener("change", () => {
-      const percent = $("voucher-type").value === "percent";
-      $("voucher-value").step = percent ? "0.01" : "1";
-      $("voucher-value").placeholder = percent ? "Ví dụ: 20" : "Ví dụ: 30000";
-    });
-    $("close-order").addEventListener("click", closeOrder);
-    $("open-order-dialog").addEventListener("click", () => {
-      $("order-name").value = displayName();
-      $("order-dialog").showModal();
-    });
-    $("order-name").addEventListener("input", event => { $("name-input").value = event.target.value; });
-    document.querySelectorAll("[data-close-dialog]").forEach(button => button.addEventListener("click", () => $(button.dataset.closeDialog).close()));
-    for (const id of ["order-dialog", "menu-dialog"]) {
-      $(id).addEventListener("click", event => {
-        if (event.target !== $(id)) return;
-        const rect = $(id).getBoundingClientRect();
-        if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) $(id).close();
+    $("photo-form").reset();
+    postingPhoto = false;
+    selectPhoto();
+    notice("Đã đăng ảnh.");
+  } catch (error) {
+    notice(error.code ? "Chưa đăng được ảnh. Kiểm tra kết nối hoặc quyền Firebase." : error.message);
+  } finally {
+    postingPhoto = false;
+    syncPhotoForm();
+  }
+};
+$("gallery-more").onclick = () => {
+  photoLimit += 12;
+  watchGallery();
+};
+render();
+if (demo) {
+  const readDemo = () => JSON.parse(localStorage.getItem(demoKey) ?? "null") ?? initial;
+  store = {
+    userId: "demo",
+    async update(change) {
+      await navigator.locks.request(demoKey, () => {
+        const next = change(readDemo());
+        localStorage.setItem(demoKey, JSON.stringify(next));
+        receive(next, true);
       });
-    }
-    $("summary-button").addEventListener("click", () => {
-      showSummaryContent("Tổng hợp đơn hiện tại", `${entries.length} món · ${readableDate(activeOrder?.createdAt)}`, entries, activeOrder?.voucher, activeOrder?.paymentQr);
-    });
-    $("capture-summary").addEventListener("click", captureSummary);
-    $("expand-summary").addEventListener("click", () => $("modal-content").querySelectorAll("details").forEach(details => { details.open = true; }));
-    $("collapse-summary").addEventListener("click", () => $("modal-content").querySelectorAll("details").forEach(details => { details.open = false; }));
-    $("close-modal").addEventListener("click", () => $("summary-modal").close());
-    $("summary-modal").addEventListener("click", (event) => {
-      if (event.target === $("summary-modal")) {
-        const rect = $("summary-modal").getBoundingClientRect();
-        if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) $("summary-modal").close();
-      }
-    });
-    document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && $("summary-modal").open) $("summary-modal").close();
-    });
-
-    onAuthStateChanged(auth, async (user) => {
-      if (!user) {
-        if (!signInStarted) {
-          signInStarted = true;
-          signInAnonymously(auth).catch((error) => {
-            showError(`${errorMessage(error)} Hãy bật Anonymous trong Authentication > Sign-in method.`);
-            $("connection-label").textContent = "Chưa kết nối";
-            handleError(error);
-          });
-        }
-        return;
-      }
-      currentUser = user;
-      $("connection-label").textContent = "Đang đồng bộ";
-      try {
-        await ensureState();
-        startAppListeners();
-      } catch (error) {
-        $("connection-label").textContent = "Lỗi cấu hình";
-        showError(`${errorMessage(error)} Bật Anonymous sign-in, tạo Firestore Database và dán Firestore Rules vào Firebase Console.`);
-        handleError(error);
-      }
-    });
+    },
+  };
+  window.addEventListener("storage", event => {
+    if (event.key === demoKey) receive(readDemo(), true);
+    if (event.key === demoPhotosKey) watchGallery();
+  });
+  receive(readDemo(), true);
+  watchGallery();
+} else {
+  try {
+    store = await connect(room, initial, receive, fail);
+    render();
+    watchGallery();
+  } catch (error) {
+    fail(error);
+    $("gallery-status").textContent = "Chưa kết nối được Firebase.";
+  }
+}
