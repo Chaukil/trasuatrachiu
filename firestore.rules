@@ -1,19 +1,30 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /drinkRooms/{roomId} {
+    match /drinkRooms/office {
       function validOrder() {
         let order = request.resource.data;
-        return roomId.matches('^[0-9a-f-]{36}$')
-          && order.keys().hasOnly(['shopId', 'round', 'capacity', 'closed', 'entries'])
+        return order.keys().hasOnly(['shopId', 'round', 'capacity', 'closed', 'entries'])
           && order.shopId is string && order.shopId.size() <= 80
           && order.round is string && order.round.size() <= 36
           && order.capacity is int && order.capacity >= 1 && order.capacity <= 40
           && order.closed is bool && order.entries is map
           && order.entries.size() <= order.capacity;
       }
-      allow get: if request.auth != null && roomId.matches('^[0-9a-f-]{36}$');
-      allow create, update: if request.auth != null && validOrder();
+      function validTransition() {
+        let before = resource.data;
+        let after = request.resource.data;
+        return (!before.closed && !after.closed)
+          || (!before.closed && after.closed && before.entries.size() > 0
+            && after.diff(before).affectedKeys().hasOnly(['closed']))
+          || (before.closed && !after.closed && before.round != after.round
+            && before.shopId == after.shopId && before.capacity == after.capacity
+            && after.entries.size() == 0);
+      }
+      allow get: if request.auth != null;
+      allow create: if request.auth != null && validOrder()
+        && !request.resource.data.closed && request.resource.data.entries.size() == 0;
+      allow update: if request.auth != null && validOrder() && validTransition();
 
       match /photos/{photoId} {
         function validPhoto() {
@@ -24,8 +35,8 @@ service cloud.firestore {
             && photo.message is string && photo.message.size() <= 240
             && photo.createdAt == request.time;
         }
-        allow read: if request.auth != null && roomId.matches('^[0-9a-f-]{36}$');
-        allow create: if request.auth != null && roomId.matches('^[0-9a-f-]{36}$') && validPhoto();
+        allow read: if request.auth != null;
+        allow create: if request.auth != null && validPhoto();
       }
     }
   }

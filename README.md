@@ -15,18 +15,20 @@ Sửa bảng `tranAnMenu`, `myCoffeeMenu` hoặc `romMenu` trong `app.js` để 
 ## Bật đồng bộ cho văn phòng
 
 1. Trong Firebase Console của dự án `trasuatrachiu`, tạo Cloud Firestore ở Native mode và bật Anonymous trong Authentication → Sign-in method.
-2. Xem `firestore.rules` trước khi áp dụng. Nếu dự án có các collection khác, thêm khối `match /drinkRooms/{roomId}` vào rules hiện tại để giữ quyền của các collection đó. Với dự án dành riêng cho web này, có thể dùng `firebase deploy --project trasuatrachiu --only firestore:rules` sau khi đăng nhập Firebase CLI bằng tài khoản có quyền.
+2. Áp dụng `firestore.rules` trước khi cập nhật web. Nếu dự án có các collection khác, thay khối `match /drinkRooms/{roomId}` cũ bằng khối `match /drinkRooms/office` trong rules hiện tại để giữ quyền của các collection khác. Với dự án dành riêng cho web này, có thể dùng `firebase deploy --project trasuatrachiu --only firestore:rules` sau khi đăng nhập Firebase CLI bằng tài khoản có quyền.
 3. Đưa thư mục `order-drink` lên máy chủ HTTPS, hoặc dùng `firebase deploy --project trasuatrachiu --only hosting` nếu site Hosting dành riêng cho app này.
-4. Mở web, chọn quán và bấm **Chốt quán**, sau đó bấm **Chia sẻ đơn** để gửi cùng một liên kết cho mọi người. Khay, quán và ảnh chung cập nhật trên các máy mở cùng liên kết.
+4. Mở trang chủ trên máy tính hoặc điện thoại. Mọi thiết bị dùng chung phòng `drinkRooms/office`. Link từ nút **Chia sẻ đơn** cũng mở cùng trang.
 
-Liên kết có mã phòng ngẫu nhiên. Bất kỳ ai có liên kết đều có quyền đọc và cập nhật đơn. Hãy chia sẻ trong nhóm văn phòng. Rules chặn liệt kê phòng và kiểm tra cấu trúc cơ bản của đơn. Đây là mô hình tin cậy theo nhóm, phù hợp khi các thành viên được phép đổi quán và hủy món của đơn cũ.
+Quán, khay và ảnh cập nhật trong cùng phòng qua Firestore. Nếu hai người thả vào cùng ô, giao dịch đã lưu trước giữ ô đó. Người còn lại có thể chọn ô khác.
+
+Firebase đăng nhập ẩn danh, nên bất kỳ ai truy cập được web đều có thể xem phòng và tham gia đặt món khi phòng mở. Dữ liệu ở các phòng theo mã cũ vẫn nằm trong Firestore và chưa được chuyển vào phòng chung mới.
 
 ## Đặt món
 
-Nhập tên, chọn dung tích nếu có, rồi kéo ảnh vào ô trống hoặc bấm **+**. Mỗi ô là một phần. Chỉnh số ô cạnh tiêu đề khay. Đổi quán khi đã có món sẽ hiện xác nhận hủy cả đơn cũ. Bấm **Chốt đơn** để dừng nhận món, rồi **Sao chép bill** để dán vào tin nhắn gửi quán. Tổng chỉ gồm tiền món. Sau khi gửi bill, bấm **Mở đơn mới** để dùng lại liên kết.
+Nhập tên, chọn dung tích nếu có, rồi kéo ảnh vào ô trống hoặc bấm **+**. Mỗi ô là một phần. Chỉnh số ô cạnh tiêu đề khay. Đổi quán khi đã có món sẽ hiện xác nhận hủy cả đơn cũ. Bấm **Chốt đơn** để khóa phòng với bill vẫn xem và sao chép được. Sau khi gửi bill, bấm **Mở đơn mới** để dọn khay và mở lại cùng phòng.
 
 Với MY Coffee, bấm **Topping** trên ô món của bạn để thêm hoặc bỏ topping. Giá topping cộng vào món đó và xuất hiện trong bill gửi quán.
 
 ## Ảnh chung
 
-Mọi người mở cùng liên kết phòng đều có thể xem và đăng ảnh kèm lời nhắn tối đa 240 ký tự. Có thể chọn tệp, bấm **Dán ảnh** hoặc dùng **Ctrl+V / ⌘V** khi đang ở khu Ảnh chung. Web nhận JPG, PNG, WebP và AVIF tối đa 15 MB, rồi thu nhỏ thành JPEG trước khi lưu trong Firestore dưới `drinkRooms/{roomId}/photos`. Ảnh chung đi theo phòng khi đổi quán hoặc mở đơn mới. Chế độ thử giữ tối đa 20 ảnh gần nhất trong trình duyệt.
+Mọi người có thể xem và đăng ảnh kèm lời nhắn tối đa 240 ký tự, kể cả khi phòng đặt món đã đóng. Khu Ảnh chung luôn tải từ `drinkRooms/office/photos` trong Firestore và giữ ảnh qua các đơn. Có thể chọn tệp, bấm **Dán ảnh** hoặc dùng **Ctrl+V / ⌘V**. Web nhận JPG, PNG, WebP và AVIF tối đa 15 MB, rồi thu nhỏ thành JPEG trước khi lưu. Chế độ thử giữ tối đa 20 ảnh gần nhất trong trình duyệt.

@@ -244,7 +244,7 @@ const shops = [
   },
 ];
 
-async function connect(room, initial, receive, fail) {
+async function connect(initial, receive, fail) {
   const [
     { initializeApp },
     { getAuth, signInAnonymously },
@@ -269,7 +269,7 @@ async function connect(room, initial, receive, fail) {
   await auth.authStateReady();
   const user = auth.currentUser ?? (await signInAnonymously(auth)).user;
   const db = getFirestore(app);
-  const ref = doc(db, "drinkRooms", room);
+  const ref = doc(db, "drinkRooms", "office");
   const photoCollection = collection(ref, "photos");
   onSnapshot(ref, { includeMetadataChanges: true }, snapshot => {
     receive(snapshot.data() ?? initial, !snapshot.metadata.fromCache);
@@ -297,13 +297,9 @@ const $ = id => document.getElementById(id);
 const initial = { shopId: "", round: "", capacity: 6, closed: false, entries: {} };
 const url = new URL(location.href);
 const demo = url.searchParams.get("demo") === "1";
-const roomPattern = /^[0-9a-f-]{36}$/;
-const linkRoom = url.searchParams.get("room");
-const lastRoom = localStorage.getItem("drink-room");
-const room = [linkRoom, lastRoom].find(value => value && roomPattern.test(value)) ?? crypto.randomUUID();
-if (!demo) {
-  localStorage.setItem("drink-room", room);
-  url.searchParams.set("room", room);
+if (url.searchParams.has("room") || url.searchParams.has("setup")) {
+  url.searchParams.delete("room");
+  url.searchParams.delete("setup");
   history.replaceState(null, "", url);
 }
 const demoKey = "drink-demo-order";
@@ -367,7 +363,7 @@ function receiptGroups(state) {
 function renderReceipt(shop) {
   const groups = receiptGroups(order);
   const count = items(order).length;
-  $("receipt-status").textContent = order.closed ? "Đã chốt" : "Đang nhận món";
+  $("receipt-status").textContent = order.closed ? "Phòng đã đóng" : "Phòng đang mở";
   $("receipt-status").dataset.closed = String(order.closed);
   $("receipt-shop").textContent = shop?.name ?? order.shopId;
   $("receipt-shop").hidden = !order.shopId;
@@ -467,10 +463,11 @@ function render() {
   showMenu(shop ?? shops.find(candidate => candidate.id === $("shop").value) ?? shops[0]);
   $("connection").textContent = demo ? "Chế độ thử" : online ? "Đã đồng bộ" : "Chưa đồng bộ";
   $("share").disabled = demo;
+  $("shop").disabled = order.closed;
   $("choose").textContent = order.shopId ? "Đổi quán" : "Chốt quán";
-  $("choose").disabled = !canWrite || !($("shop").value) || ($("shop").value === order.shopId);
+  $("choose").disabled = !canWrite || order.closed || $("shop").value === order.shopId;
   $("shop-status").textContent = !order.shopId ? "Chốt quán để cả team cùng đặt."
-    : shop ? shop.name + (order.closed ? " · Đơn đã chốt" : " · Đang nhận món")
+    : shop ? shop.name + (order.closed ? " · Phòng đã đóng" : " · Phòng đang mở")
       : "Quán cũ đã được gỡ. Chọn quán mới để tiếp tục.";
   if (document.activeElement !== $("capacity")) $("capacity").value = order.capacity;
   $("save-capacity").disabled = !canWrite || order.closed;
@@ -562,9 +559,9 @@ function addDrink(drink, shopId, round, index) {
     }
     const slot = index ?? Array.from({ length: state.capacity }, (_, position) => position)
       .find(position => !state.entries[position]);
-    if (slot === undefined || slot >= state.capacity || state.entries[slot]) {
-      throw new Error("Ô này đã có món hoặc khay đã đầy.");
-    }
+    if (slot === undefined) throw new Error("Khay đã đầy.");
+    if (slot >= state.capacity) throw new Error("Số ô trong khay vừa thay đổi. Hãy chọn ô trống khác.");
+    if (state.entries[slot]) throw new Error("Người khác vừa đặt vào ô này. Hãy chọn ô trống khác.");
     return { ...state, entries: { ...state.entries, [slot]: item } };
   }, "Đã đặt " + drink.name + " cho " + person + ".");
 }
@@ -668,7 +665,7 @@ $("shop").onchange = render;
 $("shop-form").onsubmit = async event => {
   event.preventDefault();
   const newShop = $("shop").value;
-  if (newShop === order.shopId) return;
+  if (order.closed || newShop === order.shopId) return;
   const expected = order;
   const count = items(expected).length;
   if (count && !await confirmAction("Đổi quán?", "Thao tác này sẽ hủy " + count + " phần trong đơn hiện tại.", "Đổi quán")) {
@@ -992,7 +989,7 @@ if (demo) {
   watchGallery();
 } else {
   try {
-    store = await connect(room, initial, receive, fail);
+    store = await connect(initial, receive, fail);
     render();
     watchGallery();
   } catch (error) {

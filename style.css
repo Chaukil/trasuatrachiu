@@ -31,6 +31,7 @@
 .photo-dialog p{white-space:pre-wrap;overflow-wrap:anywhere}
 
 .shell{width:auto;margin-inline:clamp(14px,4vw,84px)}
+.shop-controls button{flex-shrink:0}
 .order{grid-template-columns:minmax(0,1fr) minmax(340px,36%)}
 .drinks{grid-auto-columns:clamp(150px,15%,245px)}
 .drinks{touch-action:pinch-zoom;user-select:none;cursor:grab}
