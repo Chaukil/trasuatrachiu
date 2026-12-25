@@ -314,6 +314,8 @@ let category = "";
 const photoOrders = new WeakMap();
 let menuGesture;
 let noticeTimer;
+let slotNoticeTimer;
+let alertSlot;
 let photoLimit = 12;
 let stopPhotoListener;
 let galleryReady = false;
@@ -385,7 +387,127 @@ function renderReceipt(shop) {
   }) : [element("p", "Khay chưa có món.", "receipt-empty")]));
   $("total").textContent = total();
 }
-const total = () => money.format(items(order).reduce((sum, item) => sum + itemPrice(item), 0));
+const total = (state = order) => money.format(items(state).reduce((sum, item) => sum + itemPrice(item), 0));
+
+function receiptImage(state, shopName) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 780;
+  const context = canvas.getContext("2d");
+  const font = (size, bold = false) => (bold ? "700 " : "") + size + "px Arial, sans-serif";
+  function wrap(value, width, style) {
+    context.font = style;
+    const lines = [];
+    let line = "";
+    for (const word of value.trim().split(/\s+/)) {
+      const next = line ? line + " " + word : word;
+      if (line && context.measureText(next).width > width) {
+        lines.push(line);
+        line = "";
+      }
+      if (context.measureText(word).width > width) {
+        for (const character of word) {
+          if (line && context.measureText(line + character).width > width) {
+            lines.push(line);
+            line = "";
+          }
+          line += character;
+        }
+      } else {
+        line = line ? line + " " + word : word;
+      }
+    }
+    if (line) lines.push(line);
+    return lines;
+  }
+  const groups = receiptGroups(state).map(person => ({
+    name: wrap(person.name, 708, font(20, true)),
+    rows: person.drinks.map(item => ({
+      label: wrap(item.drinkName, 460, font(21, true)),
+      detail: [
+        ...(itemToppings(item).length ? wrap("+ " + toppingLabel(item), 460, font(17)) : []),
+        ...(item.note ? wrap("Ghi chú: " + item.note, 460, font(17)) : []),
+      ],
+      quantity: item.quantity,
+      price: money.format(item.quantity * itemPrice(item)),
+    })),
+  }));
+  canvas.height = 270 + groups.reduce((height, group) => height + 18 + 24 * group.name.length +
+    group.rows.reduce((sum, row) => sum + 18 + 25 * row.label.length + 21 * row.detail.length, 0), 0);
+  context.textBaseline = "top";
+  function fill(color, y, height) {
+    context.fillStyle = color;
+    context.fillRect(0, y, canvas.width, height);
+  }
+  function text(value, x, y, style, color = "#203e31", align = "left") {
+    context.font = style;
+    context.textAlign = align;
+    context.fillStyle = color;
+    context.fillText(value, x, y);
+  }
+  fill("#fffdf5", 0, canvas.height);
+  fill("#174535", 0, 150);
+  text("TRẠM NƯỚC", 36, 24, font(16, true), "#e0eacd");
+  text("Bill gửi quán", 36, 52, font(40, true), "#ffffff");
+  text(shopName, 36, 109, font(23), "#ffffff");
+  text(state.closed ? "ĐÃ CHỐT" : "ĐANG NHẬN MÓN", 744, 29, font(16, true), "#e0eacd", "right");
+  fill("#e7eddb", 150, 42);
+  text("Món", 36, 161, font(18, true));
+  text("SL", 535, 161, font(18, true), "#203e31", "center");
+  text("Thành tiền", 744, 161, font(18, true), "#203e31", "right");
+  let y = 192;
+  for (const group of groups) {
+    fill("#f0f3e7", y, 18 + 24 * group.name.length);
+    y += 9;
+    for (const line of group.name) {
+      text(line, 36, y, font(20, true));
+      y += 24;
+    }
+    y += 9;
+    for (const row of group.rows) {
+      y += 9;
+      text(String(row.quantity), 535, y, font(20), "#203e31", "center");
+      text(row.price, 744, y, font(20, true), "#203e31", "right");
+      for (const line of row.label) {
+        text(line, 36, y, font(21, true));
+        y += 25;
+      }
+      for (const line of row.detail) {
+        text(line, 36, y, font(17), "#71502d");
+        y += 21;
+      }
+      y += 9;
+    }
+  }
+  fill("#e7eddb", y, 78);
+  text("Tổng tiền · " + items(state).length + " phần", 36, y + 26, font(21, true));
+  text(total(state), 744, y + 22, font(29, true), "#203e31", "right");
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("Không tạo được ảnh bill.")), "image/png");
+  });
+}
+
+async function copyReceiptImage() {
+  const state = order;
+  if (!items(state).length) return;
+  const shopName = activeShop()?.name ?? state.shopId;
+  const image = Promise.resolve().then(() => receiptImage(state, shopName));
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": image })]);
+    notice("Đã sao chép ảnh bill. Bạn có thể dán vào nhóm chat.");
+  } catch {
+    try {
+      const imageUrl = URL.createObjectURL(await image);
+      const download = element("a");
+      download.href = imageUrl;
+      download.download = "bill-tram-nuoc.png";
+      download.click();
+      setTimeout(() => URL.revokeObjectURL(imageUrl), 30000);
+      notice("Đã tải ảnh bill. Bạn có thể gửi tệp PNG vào nhóm chat.");
+    } catch {
+      notice("Chưa tạo được ảnh bill. Hãy thử lại.", "error");
+    }
+  }
+}
 function showMenu(shop) {
   const shopId = shop?.id ?? "";
   if (shopId !== displayedMenu) {
@@ -527,8 +649,27 @@ function render() {
     return slot;
   });
   $("tray").replaceChildren(...slots);
+  positionSlotAlert();
   renderReceipt(shop);
 }
+function positionSlotAlert() {
+  const alert = $("slot-alert");
+  if (alert.hidden) return;
+  const slot = $("tray").querySelector('[data-slot="' + alertSlot + '"]');
+  if (!slot) {
+    alert.hidden = true;
+    return;
+  }
+  const rect = slot.getBoundingClientRect();
+  const { offsetWidth: width, offsetHeight: height } = alert;
+  const gap = 8;
+  const left = rect.left + (rect.width - width) / 2;
+  const top = rect.top - height - gap >= gap ? rect.top - height - gap : rect.bottom + gap;
+  alert.style.left = Math.max(gap, Math.min(left, window.innerWidth - width - gap)) + "px";
+  alert.style.top = Math.max(gap, Math.min(top, window.innerHeight - height - gap)) + "px";
+}
+window.addEventListener("scroll", positionSlotAlert, { passive: true });
+window.addEventListener("resize", positionSlotAlert);
 async function update(change, success) {
   if (!store || !online || busy) return;
   busy = true;
@@ -537,12 +678,31 @@ async function update(change, success) {
     await store.update(change);
     notice(success);
   } catch (error) {
-    notice(error.code ? "Không lưu được đơn. Kiểm tra kết nối và quyền Firebase rồi thử lại." : error.message, "error");
+    if (error.slotConflict !== undefined) {
+      alertSlot = error.slotConflict;
+      $("slot-alert-message").textContent = error.message;
+      $("slot-alert").hidden = false;
+      clearTimeout(slotNoticeTimer);
+      slotNoticeTimer = setTimeout(() => {
+        $("slot-alert").hidden = true;
+      }, 5000);
+    } else {
+      notice(error.code ? "Không lưu được đơn. Kiểm tra kết nối và quyền Firebase rồi thử lại." : error.message, "error");
+    }
   } finally {
     busy = false;
     render();
   }
 }
+const occupiedSlotMessages = [
+  "Không thấy có người rồi hả? Dịch qua ô trống giùm nha 😏",
+  "Ô này có chủ rồi. Ly bạn kiếm nhà khác nha 🏠",
+  "Cốc đến sau, ô có chủ. Dời qua ô kế bên nha 🧋",
+  "Một ô một ly, đừng bắt hai ly ở ghép 😆 Chọn ô trống nha!",
+  "Chỗ này có người giữ ghế rồi. Mời bạn qua ô khác 🪑",
+  "Hụt chỗ rồi! Nhanh tay kiếm ô trống khác nào 👀",
+];
+
 function addDrink(drink, shopId, round, index) {
   const person = $("person").value.trim();
   if (!person) {
@@ -561,7 +721,10 @@ function addDrink(drink, shopId, round, index) {
       .find(position => !state.entries[position]);
     if (slot === undefined) throw new Error("Khay đã đầy.");
     if (slot >= state.capacity) throw new Error("Số ô trong khay vừa thay đổi. Hãy chọn ô trống khác.");
-    if (state.entries[slot]) throw new Error("Người khác vừa đặt vào ô này. Hãy chọn ô trống khác.");
+    if (state.entries[slot]) {
+      const message = occupiedSlotMessages[Math.floor(Math.random() * occupiedSlotMessages.length)];
+      throw Object.assign(new Error(message), { slotConflict: slot });
+    }
     return { ...state, entries: { ...state.entries, [slot]: item } };
   }, "Đã đặt " + drink.name + " cho " + person + ".");
 }
@@ -703,17 +866,7 @@ $("close-order").onclick = async () => {
     return { ...state, closed: true };
   }, "Đã chốt đơn. Bạn có thể sao chép bill gửi quán.");
 };
-$("copy-bill").onclick = () => copy([
-  "Đơn văn phòng · " + (activeShop()?.name ?? order.shopId),
-  ...receiptGroups(order).flatMap(person => ["", person.name, ...person.drinks.map(item =>
-    item.quantity + " × " + item.drinkName +
-    (itemToppings(item).length ? " (+ " + toppingLabel(item) + ")" : "") +
-    " · " + money.format(item.quantity * itemPrice(item)) +
-    (item.note ? " — " + item.note.replace(/\s+/g, " ") : "")
-  )]),
-  "",
-  "Tổng: " + items(order).length + " phần · " + total(),
-].join("\n"));
+$("copy-bill").onclick = copyReceiptImage;
 $("share").onclick = () => copy(url.href);
 $("prev").onclick = () => $("drinks").scrollBy({ left: -330, behavior: "smooth" });
 $("next").onclick = () => $("drinks").scrollBy({ left: 330, behavior: "smooth" });

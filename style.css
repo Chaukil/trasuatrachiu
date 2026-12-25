@@ -38,11 +38,62 @@
 .drinks.is-scrolling{scroll-snap-type:none;cursor:grabbing}
 .drinks.is-scrolling .photo{cursor:grabbing}
 .drink-ghost{position:fixed;top:0;left:0;width:88px;height:88px;object-fit:contain;border:2px solid #fffdf5;border-radius:12px;background:#eee6d3;box-shadow:0 6px 20px #263e3044;pointer-events:none;z-index:5}
-.tray{grid-template-columns:repeat(auto-fill,minmax(min(122px,100%),1fr))}
-.slot.filled{justify-items:center;align-content:start;min-height:115px;padding:9px 8px}
+.tray-panel{padding-bottom:27px}
+.tray{
+  grid-template-columns:repeat(auto-fill,minmax(min(122px,100%),1fr));
+  gap:10px;
+  padding:clamp(10px,1.4vw,18px);
+  background:linear-gradient(145deg,#d6e0bd,#a4b78e);
+  border:2px solid #778e64;
+  border-top-color:#f1f5dc;
+  border-left-color:#b9cba4;
+  border-radius:18px;
+  box-shadow:inset 0 3px 7px #42593f38,inset 0 -2px 2px #f2f5dd91,
+    0 5px 0 #788f68,0 10px 0 #5d7753,0 15px 16px -5px #344d3880;
+}
+.slot{
+  min-height:102px;
+  min-width:0;
+  border:1px solid #8ea47c;
+  border-bottom-color:#e1eacb;
+  border-radius:12px;
+  background:linear-gradient(165deg,#acbd98,#dbe5c6);
+  box-shadow:inset 0 4px 7px #455e4840,inset 0 -2px 1px #eff4e28c;
+}
+.slot:not(.filled)>span{
+  display:grid;
+  place-items:center;
+  width:29px;
+  height:29px;
+  margin:0 auto 4px;
+  border:1px solid #779263;
+  border-radius:50%;
+  background:#f0f5e090;
+  color:#365641;
+}
+.slot.filled{
+  justify-items:center;
+  align-content:start;
+  min-height:115px;
+  padding:9px 8px;
+  background:linear-gradient(155deg,#fffdf4,#f3ebd9);
+  border-color:#ded4ba;
+  border-top-color:#fffdf4;
+  box-shadow:inset 0 1px 1px #fff,0 3px 0 #829872,0 5px 8px #42583d42;
+}
+.slot img{
+  width:46px;
+  height:46px;
+  border:2px solid #fffaf0;
+  border-radius:9px;
+  box-shadow:0 3px 5px #53452e45;
+}
+.slot.over:not(.filled){background:#edf5d6;outline-color:#376149}
+.slot.filled.over{background:#fff1dd;outline-color:#a7472c}
 .slot-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:4px;margin-top:5px}
 .slot button.slot-note{position:static;padding:2px 6px;font-size:10px}
 .slot .slot-note-text{max-width:100%;color:#516456}
+.slot-alert{position:fixed;z-index:6;display:grid;gap:3px;width:min(340px,calc(100% - 16px));padding:12px 15px;background:#fffdf5;color:#813a26;border:1px solid #e6cabb;border-left:4px solid #a7472c;border-radius:10px;box-shadow:0 8px 24px #263e302b;pointer-events:none}
 .slot .slot-note.has-note{background:#dce9cd;border-color:#8da57a}
 .slot button.slot-remove{border-radius:50%;width:22px;height:22px;padding:0;line-height:1}
 .receipt{background:#fffdf5;border-color:#d7dcc9;padding:0;overflow:hidden;box-shadow:0 7px 22px #263e3010}

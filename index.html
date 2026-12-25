@@ -34,7 +34,7 @@
   <div id="receipt-columns" class="receipt-row receipt-columns" hidden><span>Món</span><span>SL</span><span>Thành tiền</span></div>
   <div id="receipt-items"></div>
   <div class="total"><div>Tổng tiền món<small id="receipt-count"></small></div><strong id="total">0 ₫</strong></div>
-  <div class="receipt-actions"><button id="close-order" type="button">Chốt đơn</button><button id="copy-bill" class="outline" type="button">Sao chép bill</button></div>
+  <div class="receipt-actions"><button id="close-order" type="button">Chốt đơn</button><button id="copy-bill" class="outline" type="button">Sao chép ảnh bill</button></div>
 </aside>
 </section>
 <section id="gallery" class="gallery" aria-labelledby="gallery-title">
@@ -96,6 +96,7 @@
   </form>
 </dialog>
 <div id="notice" class="notice" role="status" hidden><span id="notice-icon" class="notice-icon" aria-hidden="true"></span><span id="notice-text"></span></div>
+<div id="slot-alert" class="slot-alert" role="alert" hidden><strong>Ô đã có người</strong><span id="slot-alert-message"></span></div>
 <script type="module" src="./app.js"></script>
 </body>
 </html>
