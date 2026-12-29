@@ -29,6 +29,8 @@ Nhập tên, chọn dung tích nếu có, rồi kéo ảnh vào ô trống hoặ
 
 Với MY Coffee, bấm **Topping** trên ô món của bạn để thêm hoặc bỏ topping. Giá topping cộng vào món đó và xuất hiện trong bill gửi quán.
 
+Trong hóa đơn, chọn giảm giá theo **Số tiền (₫)** hoặc **Phần trăm (%)**, nhập mức giảm rồi bấm **Lưu**. Khoản giảm được chia đều theo người đặt, sau đó chia đều cho từng phần món của mỗi người. Khoản giảm tối đa bằng giá món. Phần dư được chia cho các món hoặc người còn có thể nhận giảm. Cột **Thành tiền** hiện giá từng dòng món sau giảm. Chọn **Không giảm** và bấm **Lưu** để bỏ giảm giá.
+
 ## Ảnh chung
 
 Mọi người có thể xem và đăng ảnh kèm lời nhắn tối đa 240 ký tự, kể cả khi phòng đặt món đã đóng. Khu Ảnh chung luôn tải từ `drinkRooms/office/photos` trong Firestore và giữ ảnh qua các đơn. Có thể chọn tệp, bấm **Dán ảnh** hoặc dùng **Ctrl+V / ⌘V**. Web nhận JPG, PNG, WebP và AVIF tối đa 15 MB, rồi thu nhỏ thành JPEG trước khi lưu. Chế độ thử giữ tối đa 20 ảnh gần nhất trong trình duyệt.

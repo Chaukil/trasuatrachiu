@@ -348,28 +348,34 @@ const itemPrice = item => item.price + toppingPrice(itemToppings(item));
 const toppingLabel = item => itemToppings(item).map(topping => topping.name).join(", ");
 const toppingKey = item => JSON.stringify(itemToppings(item).map(topping => [topping.id, topping.price]).sort());
 let billMode = "group";
+let shownDiscount;
 const billTitles = { group: "Bill chia nhóm", shop: "Bill gửi quán" };
-function receiptGroups(state, mode) {
+const personKey = name => name.normalize("NFC").trim().replace(/\s+/g, " ").toLocaleLowerCase("vi");
+function receiptGroups(state, mode, linePrices) {
   const groups = new Map();
   const byPerson = mode === "group";
   for (const item of items(state)) {
     const name = byPerson ? item.person.trim() : item.drinkName;
-    const groupKey = byPerson ? name.normalize("NFC").replace(/\s+/g, " ").toLocaleLowerCase("vi") : item.drinkId;
+    const groupKey = byPerson ? personKey(name) : item.drinkId;
     if (!groups.has(groupKey)) groups.set(groupKey, { name, drinks: new Map() });
     const { drinks } = groups.get(groupKey);
     const note = (item.note ?? "").normalize("NFC").trim();
     const key = JSON.stringify([item.drinkId, item.drinkName, item.price, note, toppingKey(item)]);
-    if (!drinks.has(key)) drinks.set(key, { ...item, note, quantity: 0 });
-    drinks.get(key).quantity++;
+    if (!drinks.has(key)) drinks.set(key, { ...item, note, quantity: 0, lineTotal: 0 });
+    const line = drinks.get(key);
+    line.quantity++;
+    line.lineTotal += linePrices.get(item) ?? itemPrice(item);
   }
   return [...groups.values()].sort((a, b) => a.name.localeCompare(b.name, "vi")).map(group => ({
     heading: byPerson ? group.name : "",
+    total: [...group.drinks.values()].reduce((sum, item) => sum + item.lineTotal, 0),
     drinks: [...group.drinks.values()].sort((a, b) =>
       a.drinkName.localeCompare(b.drinkName, "vi") || a.note.localeCompare(b.note, "vi")),
   }));
 }
 function renderReceipt(shop) {
-  const groups = receiptGroups(order, billMode);
+  const pricing = receiptPricing(order);
+  const groups = receiptGroups(order, billMode, pricing.linePrices);
   const count = items(order).length;
   $("receipt-title").textContent = billTitles[billMode];
   $("group-bill").setAttribute("aria-pressed", String(billMode === "group"));
@@ -379,26 +385,93 @@ function renderReceipt(shop) {
   $("receipt-shop").textContent = shop?.name ?? order.shopId;
   $("receipt-shop").hidden = !order.shopId;
   $("receipt-columns").hidden = !count;
+  $("receipt-columns").dataset.mode = billMode;
+  $("receipt-person-column").hidden = billMode !== "group";
   $("receipt-count").textContent = count + " phần";
   $("receipt-items").replaceChildren(...(count ? groups.map(group => {
     const section = element("section", undefined, group.heading ? "receipt-person" : "receipt-drink");
-    if (group.heading) section.append(element("h3", group.heading));
+    if (group.heading) {
+      const heading = element("h3", undefined, "receipt-row");
+      heading.append(element("span", group.heading, "receipt-person-name"));
+      section.append(heading, element("strong", money.format(group.total), "receipt-person-total"));
+    }
     for (const item of group.drinks) {
       const row = element("div", undefined, "receipt-row");
       const title = element("div", item.drinkName, "receipt-item");
       if (itemToppings(item).length) title.append(element("small", "+ " + toppingLabel(item)));
       if (item.note) title.append(element("small", item.note));
       row.append(title, element("span", String(item.quantity)),
-        element("strong", money.format(item.quantity * itemPrice(item)), "receipt-price"));
+        element("strong", money.format(item.lineTotal), "receipt-price"));
       section.append(row);
     }
     return section;
   }) : [element("p", "Khay chưa có món.", "receipt-empty")]));
-  $("total").textContent = total();
+  $("receipt-total-label").textContent = pricing.discount ? "Tổng sau giảm" : "Tổng tiền món";
+  $("total").textContent = money.format(pricing.due);
+  alignPersonTotals();
 }
-const total = (state = order) => money.format(items(state).reduce((sum, item) => sum + itemPrice(item), 0));
+function alignPersonTotals() {
+  for (const group of $("receipt-items").querySelectorAll(".receipt-person")) {
+    const prices = group.querySelectorAll(".receipt-price");
+    const first = prices[0].getBoundingClientRect();
+    const last = prices[prices.length - 1].getBoundingClientRect();
+    const midpoint = (first.top + first.bottom + last.top + last.bottom) / 4;
+    group.querySelector(".receipt-person-total").style.top =
+      midpoint - group.getBoundingClientRect().top + "px";
+  }
+}
+new ResizeObserver(alignPersonTotals).observe($("receipt-items"));
+function splitDiscount(values, amount, price) {
+  let remaining = amount;
+  const sorted = [...values].sort((a, b) => price(a) - price(b));
+  return sorted.map((value, index) => {
+    const share = Math.min(price(value), Math.floor(remaining / (sorted.length - index)));
+    remaining -= share;
+    return [value, share];
+  });
+}
+function receiptPricing(state) {
+  const byPerson = new Map();
+  for (const item of items(state)) {
+    const key = personKey(item.person);
+    if (!byPerson.has(key)) byPerson.set(key, { drinks: [], subtotal: 0 });
+    const person = byPerson.get(key);
+    person.drinks.push(item);
+    person.subtotal += itemPrice(item);
+  }
+  const people = [...byPerson.values()];
+  const subtotal = people.reduce((sum, person) => sum + person.subtotal, 0);
+  const setting = state.discount;
+  const requested = setting?.kind === "percent"
+    ? Math.round(subtotal * setting.value / 100) : setting?.value ?? 0;
+  const discount = Math.min(requested, subtotal);
+  const linePrices = new Map();
+  if (discount) {
+    for (const [person, share] of splitDiscount(people, discount, person => person.subtotal)) {
+      for (const [item, reduction] of splitDiscount(person.drinks, share, itemPrice)) {
+        linePrices.set(item, itemPrice(item) - reduction);
+      }
+    }
+  }
+  return { discount, due: subtotal - discount, linePrices };
+}
+
+function updateDiscountInput() {
+  const kind = $("discount-type").value;
+  const input = $("discount-value");
+  input.hidden = !kind;
+  input.required = Boolean(kind);
+  input.min = kind === "percent" ? "0.01" : "1";
+  input.step = kind === "percent" ? "0.01" : "1";
+  input.max = kind === "percent" ? "100" : "1000000000";
+}
 
 function receiptImage(state, shopName, mode) {
+  const pricing = receiptPricing(state);
+  const byPerson = mode === "group";
+  const itemWidth = byPerson ? 350 : 460;
+  const quantityX = byPerson ? 415 : 535;
+  const priceX = byPerson ? 555 : 744;
   const canvas = document.createElement("canvas");
   canvas.width = 780;
   const context = canvas.getContext("2d");
@@ -428,19 +501,21 @@ function receiptImage(state, shopName, mode) {
     if (line) lines.push(line);
     return lines;
   }
-  const groups = receiptGroups(state, mode).map(group => ({
-    name: group.heading ? wrap(group.heading, 708, font(20, true)) : [],
+  const groups = receiptGroups(state, mode, pricing.linePrices).map(group => ({
+    name: group.heading ? wrap(group.heading, 545, font(20, true)) : [],
+    total: money.format(group.total),
     rows: group.drinks.map(item => ({
-      label: wrap(item.drinkName, 460, font(21)),
+      label: wrap(item.drinkName, itemWidth, font(21)),
       detail: [
-        ...(itemToppings(item).length ? wrap("+ " + toppingLabel(item), 460, font(17)) : []),
-        ...(item.note ? wrap("Ghi chú: " + item.note, 460, font(17)) : []),
+        ...(itemToppings(item).length ? wrap("+ " + toppingLabel(item), itemWidth, font(17)) : []),
+        ...(item.note ? wrap("Ghi chú: " + item.note, itemWidth, font(17)) : []),
       ],
       quantity: item.quantity,
-      price: money.format(item.quantity * itemPrice(item)),
+      price: money.format(item.lineTotal),
     })),
   }));
-  canvas.height = 270 + groups.reduce((height, group) => height + (group.name.length ? 18 + 24 * group.name.length : 1) +
+  canvas.height = 270 + groups.reduce((height, group) => height +
+    (group.name.length ? 18 + 24 * group.name.length : 1) +
     group.rows.reduce((sum, row) => sum + 18 + 25 * row.label.length + 21 * row.detail.length, 0), 0);
   context.textBaseline = "top";
   function fill(color, y, height) {
@@ -461,10 +536,13 @@ function receiptImage(state, shopName, mode) {
   text(state.closed ? "ĐÃ CHỐT" : "ĐANG NHẬN MÓN", 744, 29, font(16, true), "#e0eacd", "right");
   fill("#e7eddb", 150, 42);
   text("Món", 36, 161, font(18, true));
-  text("SL", 535, 161, font(18, true), "#203e31", "center");
-  text("Thành tiền", 744, 161, font(18, true), "#203e31", "right");
+  text("SL", quantityX, 161, font(18, true), "#203e31", "center");
+  text("Thành tiền", priceX, 161, font(18, true), "#203e31", "right");
+  if (byPerson) text("Tổng theo người", 660, 161, font(18, true), "#203e31", "center");
   let y = 192;
   for (const group of groups) {
+    let firstPriceY;
+    let lastPriceY;
     if (group.name.length) {
       fill("#f0f3e7", y, 18 + 24 * group.name.length);
       y += 9;
@@ -478,8 +556,10 @@ function receiptImage(state, shopName, mode) {
     }
     for (const row of group.rows) {
       y += 9;
-      text(String(row.quantity), 535, y, font(20), "#203e31", "center");
-      text(row.price, 744, y, font(20, true), "#203e31", "right");
+      firstPriceY ??= y;
+      lastPriceY = y;
+      text(String(row.quantity), quantityX, y, font(20), "#203e31", "center");
+      text(row.price, priceX, y, font(20, true), "#203e31", "right");
       for (const line of row.label) {
         text(line, 36, y, font(21));
         y += 25;
@@ -490,10 +570,11 @@ function receiptImage(state, shopName, mode) {
       }
       y += 9;
     }
+    if (group.name.length) text(group.total, 660, (firstPriceY + lastPriceY) / 2, font(20, true), "#203e31", "center");
   }
   fill("#e7eddb", y, 78);
-  text("Tổng tiền · " + items(state).length + " phần", 36, y + 26, font(21));
-  text(total(state), 744, y + 22, font(29, true), "#203e31", "right");
+  text((pricing.discount ? "Tổng sau giảm" : "Tổng tiền") + " · " + items(state).length + " phần", 36, y + 26, font(21));
+  text(money.format(pricing.due), 744, y + 22, font(29, true), "#203e31", "right");
   return new Promise((resolve, reject) => {
     canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("Không tạo được ảnh bill.")), "image/png");
   });
@@ -610,6 +691,16 @@ function render() {
       : "Quán cũ đã được gỡ. Chọn quán mới để tiếp tục.";
   if (document.activeElement !== $("capacity")) $("capacity").value = order.capacity;
   $("save-capacity").disabled = !canWrite || order.closed;
+  const discount = JSON.stringify(order.discount ?? null);
+  if (shownDiscount !== discount) {
+    shownDiscount = discount;
+    $("discount-type").value = order.discount?.kind ?? "";
+    $("discount-value").value = order.discount?.value ?? "";
+    updateDiscountInput();
+  }
+  for (const id of ["discount-type", "discount-value", "discount-save"]) {
+    $(id).disabled = !canWrite || order.closed || !shop;
+  }
   $("close-order").textContent = order.closed ? "Mở đơn mới" : "Chốt đơn";
   $("close-order").disabled = !canWrite || !shop || !items(order).length;
   $("copy-bill").disabled = !items(order).length;
@@ -753,7 +844,7 @@ function resetOrder(shopId, expected) {
         JSON.stringify(items(expected).map(item => item.id).sort())) {
       throw new Error("Đơn vừa thay đổi. Hãy kiểm tra khay và xác nhận lại.");
     }
-    return { ...state, shopId, round, closed: false, entries: {} };
+    return { ...state, shopId, round, closed: false, entries: {}, discount: null };
   }, "Đã mở đơn cho " + shops.find(shop => shop.id === shopId).name + ".");
 }
 async function copy(value) {
@@ -854,6 +945,23 @@ $("shop-form").onsubmit = async event => {
     return;
   }
   return resetOrder(newShop, expected);
+};
+$("discount-type").onchange = () => {
+  $("discount-value").value = "";
+  updateDiscountInput();
+};
+$("discount-form").onsubmit = event => {
+  event.preventDefault();
+  const kind = $("discount-type").value;
+  const value = $("discount-value").valueAsNumber;
+  if (kind && !$("discount-value").checkValidity()) return;
+  const round = order.round;
+  return update(state => {
+    if (state.closed || state.round !== round || !state.shopId) {
+      throw new Error("Đơn đã thay đổi. Vui lòng kiểm tra lại trước khi lưu giảm giá.");
+    }
+    return { ...state, discount: kind ? { kind, value } : null };
+  }, kind ? "Đã lưu giảm giá." : "Đã bỏ giảm giá.");
 };
 $("capacity-form").onsubmit = event => {
   event.preventDefault();

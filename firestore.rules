@@ -4,12 +4,21 @@ service cloud.firestore {
     match /drinkRooms/office {
       function validOrder() {
         let order = request.resource.data;
-        return order.keys().hasOnly(['shopId', 'round', 'capacity', 'closed', 'entries'])
+        return order.keys().hasOnly(['shopId', 'round', 'capacity', 'closed', 'entries', 'discount'])
           && order.shopId is string && order.shopId.size() <= 80
           && order.round is string && order.round.size() <= 36
           && order.capacity is int && order.capacity >= 1 && order.capacity <= 40
           && order.closed is bool && order.entries is map
-          && order.entries.size() <= order.capacity;
+          && order.entries.size() <= order.capacity
+          && validDiscount(order.get('discount', null));
+      }
+      function validDiscount(discount) {
+        return discount == null || (discount is map
+          && discount.keys().hasOnly(['kind', 'value'])
+          && ((discount.kind == 'amount' && discount.value is int
+            && discount.value > 0 && discount.value <= 1000000000)
+          || (discount.kind == 'percent' && discount.value is number
+            && discount.value > 0 && discount.value <= 100)));
       }
       function validTransition() {
         let before = resource.data;
@@ -19,6 +28,7 @@ service cloud.firestore {
             && after.diff(before).affectedKeys().hasOnly(['closed']))
           || (before.closed && !after.closed && before.round != after.round
             && before.shopId == after.shopId && before.capacity == after.capacity
+            && after.get('discount', null) == null
             && after.entries.size() == 0);
       }
       allow get: if request.auth != null;

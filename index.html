@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Trạm Nước — Đặt nước văn phòng</title>
+<link rel="icon" type="image/svg+xml" href="./image/favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,750;9..144,850&display=swap" rel="stylesheet">
@@ -35,9 +36,17 @@
     <button id="group-bill" class="outline" type="button" aria-pressed="true">Chia nhóm</button>
     <button id="shop-bill" class="outline" type="button" aria-pressed="false">Gửi quán</button>
   </div>
-  <div id="receipt-columns" class="receipt-row receipt-columns" hidden><span>Món</span><span>SL</span><span>Thành tiền</span></div>
+  <div id="receipt-columns" class="receipt-row receipt-columns" hidden><span>Món</span><span>SL</span><span>Thành tiền</span><span id="receipt-person-column" hidden>Tổng theo người</span></div>
   <div id="receipt-items"></div>
-  <div class="total"><div>Tổng tiền món<small id="receipt-count"></small></div><strong id="total">0 ₫</strong></div>
+  <form id="discount-form" class="discount-form">
+    <label for="discount-type">Giảm giá</label>
+    <div class="discount-controls">
+      <select id="discount-type"><option value="">Không giảm</option><option value="amount">Số tiền (₫)</option><option value="percent">Phần trăm (%)</option></select>
+      <input id="discount-value" type="number" aria-label="Mức giảm giá" hidden>
+      <button id="discount-save" class="outline" type="submit">Lưu</button>
+    </div>
+  </form>
+  <div class="total"><div><span id="receipt-total-label">Tổng tiền món</span><small id="receipt-count"></small></div><strong id="total">0 ₫</strong></div>
   <div class="receipt-actions"><button id="close-order" type="button">Chốt đơn</button><button id="copy-bill" class="outline" type="button">Sao chép ảnh bill</button></div>
 </aside>
 </section>
