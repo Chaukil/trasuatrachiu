@@ -431,26 +431,16 @@ function splitDiscount(values, amount, price) {
   });
 }
 function receiptPricing(state) {
-  const byPerson = new Map();
-  for (const item of items(state)) {
-    const key = personKey(item.person);
-    if (!byPerson.has(key)) byPerson.set(key, { drinks: [], subtotal: 0 });
-    const person = byPerson.get(key);
-    person.drinks.push(item);
-    person.subtotal += itemPrice(item);
-  }
-  const people = [...byPerson.values()];
-  const subtotal = people.reduce((sum, person) => sum + person.subtotal, 0);
+  const drinks = items(state);
+  const subtotal = drinks.reduce((sum, item) => sum + itemPrice(item), 0);
   const setting = state.discount;
   const requested = setting?.kind === "percent"
     ? Math.round(subtotal * setting.value / 100) : setting?.value ?? 0;
   const discount = Math.min(requested, subtotal);
   const linePrices = new Map();
   if (discount) {
-    for (const [person, share] of splitDiscount(people, discount, person => person.subtotal)) {
-      for (const [item, reduction] of splitDiscount(person.drinks, share, itemPrice)) {
-        linePrices.set(item, itemPrice(item) - reduction);
-      }
+    for (const [item, reduction] of splitDiscount(drinks, discount, itemPrice)) {
+      linePrices.set(item, itemPrice(item) - reduction);
     }
   }
   return { discount, due: subtotal - discount, linePrices };
@@ -459,6 +449,7 @@ function receiptPricing(state) {
 function updateDiscountInput() {
   const kind = $("discount-type").value;
   const input = $("discount-value");
+  $("discount-save").hidden = !kind;
   input.hidden = !kind;
   input.required = Boolean(kind);
   input.min = kind === "percent" ? "0.01" : "1";
@@ -785,6 +776,7 @@ async function update(change, success) {
   try {
     await store.update(change);
     notice(success);
+    return true;
   } catch (error) {
     if (error.slotConflict !== undefined) {
       alertSlot = error.slotConflict;
@@ -797,6 +789,7 @@ async function update(change, success) {
     } else {
       notice(error.code ? "Không lưu được đơn. Kiểm tra kết nối và quyền Firebase rồi thử lại." : error.message, "error");
     }
+    return false;
   } finally {
     busy = false;
     render();
@@ -946,23 +939,30 @@ $("shop-form").onsubmit = async event => {
   }
   return resetOrder(newShop, expected);
 };
-$("discount-type").onchange = () => {
+$("discount-type").onchange = async () => {
   $("discount-value").value = "";
   updateDiscountInput();
+  if (!$("discount-type").value && order.discount && !await saveDiscount(null)) {
+    shownDiscount = undefined;
+    render();
+  }
 };
 $("discount-form").onsubmit = event => {
   event.preventDefault();
   const kind = $("discount-type").value;
   const value = $("discount-value").valueAsNumber;
-  if (kind && !$("discount-value").checkValidity()) return;
+  if (!kind || !$("discount-value").checkValidity()) return;
+  return saveDiscount({ kind, value });
+};
+function saveDiscount(discount) {
   const round = order.round;
   return update(state => {
     if (state.closed || state.round !== round || !state.shopId) {
       throw new Error("Đơn đã thay đổi. Vui lòng kiểm tra lại trước khi lưu giảm giá.");
     }
-    return { ...state, discount: kind ? { kind, value } : null };
-  }, kind ? "Đã lưu giảm giá." : "Đã bỏ giảm giá.");
-};
+    return { ...state, discount };
+  }, discount ? "Đã lưu giảm giá." : "Đã bỏ giảm giá.");
+}
 $("capacity-form").onsubmit = event => {
   event.preventDefault();
   const capacity = $("capacity").valueAsNumber;
