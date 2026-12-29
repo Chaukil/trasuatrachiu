@@ -100,6 +100,18 @@
     <div class="dialog-actions"><button class="outline" value="cancel">Hủy</button><button value="save">Lưu topping</button></div>
   </form>
 </dialog>
+<dialog id="bill-photo-dialog" class="action-dialog bill-photo-dialog" aria-labelledby="bill-photo-title">
+  <form id="bill-photo-form" method="dialog">
+    <h2 id="bill-photo-title">Thêm ảnh chung vào bill?</h2>
+    <p>Chọn một ảnh để ghép vào cuối bill chia nhóm.</p>
+    <div id="bill-photo-options" class="bill-photo-options" role="group" aria-label="Ảnh chung"></div>
+    <div class="dialog-actions">
+      <button class="outline" value="cancel">Hủy</button>
+      <button class="outline" value="bill">Chỉ bill</button>
+      <button id="bill-with-photo" value="photo" disabled>Bill kèm ảnh</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="copy-dialog" class="action-dialog" aria-labelledby="copy-title">
   <form method="dialog">
     <h2 id="copy-title">Sao chép nội dung</h2>

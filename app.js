@@ -318,6 +318,7 @@ let noticeTimer;
 let slotNoticeTimer;
 let alertSlot;
 let photoLimit = 12;
+let galleryPhotos = [];
 let stopPhotoListener;
 let galleryReady = false;
 let postingPhoto = false;
@@ -457,7 +458,7 @@ function updateDiscountInput() {
   input.max = kind === "percent" ? "100" : "1000000000";
 }
 
-function receiptImage(state, shopName, mode) {
+async function receiptImage(state, shopName, mode, sharedPhoto) {
   const pricing = receiptPricing(state);
   const byPerson = mode === "group";
   const itemWidth = byPerson ? 350 : 460;
@@ -505,9 +506,20 @@ function receiptImage(state, shopName, mode) {
       price: money.format(item.lineTotal),
     })),
   }));
+  let attachment;
+  if (sharedPhoto) {
+    const photo = new Image();
+    photo.src = sharedPhoto.image;
+    await photo.decode();
+    const scale = Math.min(708 / photo.naturalWidth, 760 / photo.naturalHeight, 1.5);
+    const caption = sharedPhoto.message ? wrap(sharedPhoto.message, 708, font(18)) : [];
+    attachment = { photo, width: Math.round(photo.naturalWidth * scale),
+      height: Math.round(photo.naturalHeight * scale), caption };
+  }
   canvas.height = 270 + groups.reduce((height, group) => height +
     (group.name.length ? 18 + 24 * group.name.length : 1) +
-    group.rows.reduce((sum, row) => sum + 18 + 25 * row.label.length + 21 * row.detail.length, 0), 0);
+    group.rows.reduce((sum, row) => sum + 18 + 25 * row.label.length + 21 * row.detail.length, 0), 0) +
+    (attachment ? 76 + attachment.height + 24 * attachment.caption.length : 0);
   context.textBaseline = "top";
   function fill(color, y, height) {
     context.fillStyle = color;
@@ -566,17 +578,29 @@ function receiptImage(state, shopName, mode) {
   fill("#e7eddb", y, 78);
   text((pricing.discount ? "Tổng sau giảm" : "Tổng tiền") + " · " + items(state).length + " phần", 36, y + 26, font(21));
   text(money.format(pricing.due), 744, y + 22, font(29, true), "#203e31", "right");
+  if (attachment) {
+    y += 98;
+    text("Ảnh chung", 36, y, font(21, true));
+    y += 36;
+    context.drawImage(attachment.photo, Math.round((canvas.width - attachment.width) / 2), y,
+      attachment.width, attachment.height);
+    y += attachment.height + 7;
+    for (const line of attachment.caption) {
+      text(line, canvas.width / 2, y, font(18), "#516456", "center");
+      y += 24;
+    }
+  }
   return new Promise((resolve, reject) => {
     canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("Không tạo được ảnh bill.")), "image/png");
   });
 }
 
-async function copyReceiptImage() {
+async function copyReceiptImage(sharedPhoto) {
   const state = order;
   if (!items(state).length) return;
   const shopName = activeShop()?.name ?? state.shopId;
   const mode = billMode;
-  const image = Promise.resolve().then(() => document.fonts?.ready).then(() => receiptImage(state, shopName, mode));
+  const image = Promise.resolve().then(() => document.fonts?.ready).then(() => receiptImage(state, shopName, mode, sharedPhoto));
   try {
     await navigator.clipboard.write([new ClipboardItem({ "image/png": image })]);
     notice("Đã sao chép ảnh bill. Bạn có thể dán vào nhóm chat.");
@@ -991,7 +1015,36 @@ $("close-order").onclick = async () => {
     return { ...state, closed: true };
   }, "Đã chốt đơn. Bạn có thể sao chép bill gửi quán.");
 };
-$("copy-bill").onclick = copyReceiptImage;
+$("copy-bill").onclick = () => {
+  if (billMode !== "group" || !galleryPhotos.length) return copyReceiptImage();
+  const dialog = $("bill-photo-dialog");
+  const withPhoto = $("bill-with-photo");
+  let selected;
+  withPhoto.disabled = true;
+  $("bill-photo-options").replaceChildren(...galleryPhotos.map((photo, index) => {
+    const label = element("label", undefined, "bill-photo-option");
+    const input = element("input");
+    input.type = "radio";
+    input.name = "bill-photo";
+    input.onchange = () => {
+      selected = photo;
+      withPhoto.disabled = false;
+    };
+    const description = photo.message || "Ảnh " + (index + 1);
+    const thumbnail = element("img");
+    thumbnail.src = photo.image;
+    thumbnail.alt = "";
+    label.append(thumbnail, input, element("span", description));
+    return label;
+  }));
+  $("bill-photo-form").onsubmit = event => {
+    if (event.submitter.value === "cancel") return;
+    event.preventDefault();
+    dialog.close();
+    return copyReceiptImage(event.submitter.value === "photo" ? selected : undefined);
+  };
+  dialog.showModal();
+};
 for (const mode of ["group", "shop"]) {
   $(mode + "-bill").onclick = () => {
     billMode = mode;
@@ -1099,11 +1152,12 @@ function fail(error) {
 }
 
 function renderPhotos(photos) {
+  galleryPhotos = photos.slice(0, photoLimit);
   galleryReady = true;
   syncPhotoForm();
   $("gallery-status").textContent = photos.length ? "" : "Chưa có ảnh nào trong phòng.";
   $("gallery-more").hidden = photos.length <= photoLimit;
-  $("gallery-items").replaceChildren(...photos.slice(0, photoLimit).map(photo => {
+  $("gallery-items").replaceChildren(...galleryPhotos.map(photo => {
     const card = element("figure", undefined, "gallery-card");
     const open = element("button");
     open.type = "button";
