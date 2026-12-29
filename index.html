@@ -29,8 +29,12 @@
 <div class="name-field"><label for="person">Tên của bạn</label><input id="person" maxlength="40" placeholder="Nhập tên trước khi chọn món" autocomplete="nickname"><small>Kéo ảnh vào khay hoặc bấm + để đặt món.</small></div>
 <div id="tray" class="tray"></div></div>
 <aside class="receipt" aria-labelledby="receipt-title">
-  <div class="receipt-head"><div><p class="kicker">HÓA ĐƠN</p><h2 id="receipt-title">Bill gửi quán</h2></div><span id="receipt-status" class="receipt-status"></span></div>
+  <div class="receipt-head"><div><p class="kicker">HÓA ĐƠN</p><h2 id="receipt-title">Bill chia nhóm</h2></div><span id="receipt-status" class="receipt-status"></span></div>
   <p id="receipt-shop" class="receipt-shop"></p>
+  <div class="receipt-modes" role="group" aria-label="Chọn loại bill">
+    <button id="group-bill" class="outline" type="button" aria-pressed="true">Chia nhóm</button>
+    <button id="shop-bill" class="outline" type="button" aria-pressed="false">Gửi quán</button>
+  </div>
   <div id="receipt-columns" class="receipt-row receipt-columns" hidden><span>Món</span><span>SL</span><span>Thành tiền</span></div>
   <div id="receipt-items"></div>
   <div class="total"><div>Tổng tiền món<small id="receipt-count"></small></div><strong id="total">0 ₫</strong></div>

@@ -58,6 +58,7 @@ const tranAnMenu = [
     ["tra-dua-luoi", "Trà Dưa Lưới", 23, 33],
   ]],
   ["Nước dừa", [
+    ["dua-nguyen-chat", "Nước Dừa Nguyên Chất", 20],
     ["dua-topping", "Dừa Size Đại Topping", 25],
     ["dua-khuc-bach", "Dừa Size Đại Khúc Bạch", 30],
     ["dua-hat-sen", "Dừa Hạt Sen", 25],
@@ -346,35 +347,43 @@ const toppingPrice = toppings => toppings.reduce((sum, topping) => sum + topping
 const itemPrice = item => item.price + toppingPrice(itemToppings(item));
 const toppingLabel = item => itemToppings(item).map(topping => topping.name).join(", ");
 const toppingKey = item => JSON.stringify(itemToppings(item).map(topping => [topping.id, topping.price]).sort());
-function receiptGroups(state) {
-  const people = new Map();
+let billMode = "group";
+const billTitles = { group: "Bill chia nhóm", shop: "Bill gửi quán" };
+function receiptGroups(state, mode) {
+  const groups = new Map();
+  const byPerson = mode === "group";
   for (const item of items(state)) {
-    const nameKey = item.person.normalize("NFC").trim().replace(/\s+/g, " ").toLocaleLowerCase("vi");
-    if (!people.has(nameKey)) people.set(nameKey, { name: item.person.trim(), drinks: new Map() });
-    const { drinks } = people.get(nameKey);
-    const note = item.note ?? "";
+    const name = byPerson ? item.person.trim() : item.drinkName;
+    const groupKey = byPerson ? name.normalize("NFC").replace(/\s+/g, " ").toLocaleLowerCase("vi") : item.drinkId;
+    if (!groups.has(groupKey)) groups.set(groupKey, { name, drinks: new Map() });
+    const { drinks } = groups.get(groupKey);
+    const note = (item.note ?? "").normalize("NFC").trim();
     const key = JSON.stringify([item.drinkId, item.drinkName, item.price, note, toppingKey(item)]);
     if (!drinks.has(key)) drinks.set(key, { ...item, note, quantity: 0 });
     drinks.get(key).quantity++;
   }
-  return [...people.values()].sort((a, b) => a.name.localeCompare(b.name, "vi")).map(person => ({
-    name: person.name,
-    drinks: [...person.drinks.values()].sort((a, b) => a.drinkName.localeCompare(b.drinkName, "vi")),
+  return [...groups.values()].sort((a, b) => a.name.localeCompare(b.name, "vi")).map(group => ({
+    heading: byPerson ? group.name : "",
+    drinks: [...group.drinks.values()].sort((a, b) =>
+      a.drinkName.localeCompare(b.drinkName, "vi") || a.note.localeCompare(b.note, "vi")),
   }));
 }
 function renderReceipt(shop) {
-  const groups = receiptGroups(order);
+  const groups = receiptGroups(order, billMode);
   const count = items(order).length;
+  $("receipt-title").textContent = billTitles[billMode];
+  $("group-bill").setAttribute("aria-pressed", String(billMode === "group"));
+  $("shop-bill").setAttribute("aria-pressed", String(billMode === "shop"));
   $("receipt-status").textContent = order.closed ? "Phòng đã đóng" : "Phòng đang mở";
   $("receipt-status").dataset.closed = String(order.closed);
   $("receipt-shop").textContent = shop?.name ?? order.shopId;
   $("receipt-shop").hidden = !order.shopId;
   $("receipt-columns").hidden = !count;
   $("receipt-count").textContent = count + " phần";
-  $("receipt-items").replaceChildren(...(count ? groups.map(person => {
-    const section = element("section", undefined, "receipt-person");
-    section.append(element("h3", person.name));
-    for (const item of person.drinks) {
+  $("receipt-items").replaceChildren(...(count ? groups.map(group => {
+    const section = element("section", undefined, group.heading ? "receipt-person" : "receipt-drink");
+    if (group.heading) section.append(element("h3", group.heading));
+    for (const item of group.drinks) {
       const row = element("div", undefined, "receipt-row");
       const title = element("div", item.drinkName, "receipt-item");
       if (itemToppings(item).length) title.append(element("small", "+ " + toppingLabel(item)));
@@ -389,11 +398,11 @@ function renderReceipt(shop) {
 }
 const total = (state = order) => money.format(items(state).reduce((sum, item) => sum + itemPrice(item), 0));
 
-function receiptImage(state, shopName) {
+function receiptImage(state, shopName, mode) {
   const canvas = document.createElement("canvas");
   canvas.width = 780;
   const context = canvas.getContext("2d");
-  const font = (size, bold = false) => (bold ? "700 " : "") + size + "px Arial, sans-serif";
+  const font = (size, bold = false) => (bold ? "700 " : "400 ") + size + 'px "Be Vietnam Pro", Arial, sans-serif';
   function wrap(value, width, style) {
     context.font = style;
     const lines = [];
@@ -419,10 +428,10 @@ function receiptImage(state, shopName) {
     if (line) lines.push(line);
     return lines;
   }
-  const groups = receiptGroups(state).map(person => ({
-    name: wrap(person.name, 708, font(20, true)),
-    rows: person.drinks.map(item => ({
-      label: wrap(item.drinkName, 460, font(21, true)),
+  const groups = receiptGroups(state, mode).map(group => ({
+    name: group.heading ? wrap(group.heading, 708, font(20, true)) : [],
+    rows: group.drinks.map(item => ({
+      label: wrap(item.drinkName, 460, font(21)),
       detail: [
         ...(itemToppings(item).length ? wrap("+ " + toppingLabel(item), 460, font(17)) : []),
         ...(item.note ? wrap("Ghi chú: " + item.note, 460, font(17)) : []),
@@ -431,7 +440,7 @@ function receiptImage(state, shopName) {
       price: money.format(item.quantity * itemPrice(item)),
     })),
   }));
-  canvas.height = 270 + groups.reduce((height, group) => height + 18 + 24 * group.name.length +
+  canvas.height = 270 + groups.reduce((height, group) => height + (group.name.length ? 18 + 24 * group.name.length : 1) +
     group.rows.reduce((sum, row) => sum + 18 + 25 * row.label.length + 21 * row.detail.length, 0), 0);
   context.textBaseline = "top";
   function fill(color, y, height) {
@@ -447,7 +456,7 @@ function receiptImage(state, shopName) {
   fill("#fffdf5", 0, canvas.height);
   fill("#174535", 0, 150);
   text("TRẠM NƯỚC", 36, 24, font(16, true), "#e0eacd");
-  text("Bill gửi quán", 36, 52, font(40, true), "#ffffff");
+  text(billTitles[mode], 36, 52, "750 40px Fraunces, Georgia, serif", "#ffffff");
   text(shopName, 36, 109, font(23), "#ffffff");
   text(state.closed ? "ĐÃ CHỐT" : "ĐANG NHẬN MÓN", 744, 29, font(16, true), "#e0eacd", "right");
   fill("#e7eddb", 150, 42);
@@ -456,19 +465,23 @@ function receiptImage(state, shopName) {
   text("Thành tiền", 744, 161, font(18, true), "#203e31", "right");
   let y = 192;
   for (const group of groups) {
-    fill("#f0f3e7", y, 18 + 24 * group.name.length);
-    y += 9;
-    for (const line of group.name) {
-      text(line, 36, y, font(20, true));
-      y += 24;
+    if (group.name.length) {
+      fill("#f0f3e7", y, 18 + 24 * group.name.length);
+      y += 9;
+      for (const line of group.name) {
+        text(line, 36, y, font(20, true));
+        y += 24;
+      }
+      y += 9;
+    } else {
+      fill("#ced8c3", y++, 1);
     }
-    y += 9;
     for (const row of group.rows) {
       y += 9;
       text(String(row.quantity), 535, y, font(20), "#203e31", "center");
       text(row.price, 744, y, font(20, true), "#203e31", "right");
       for (const line of row.label) {
-        text(line, 36, y, font(21, true));
+        text(line, 36, y, font(21));
         y += 25;
       }
       for (const line of row.detail) {
@@ -479,7 +492,7 @@ function receiptImage(state, shopName) {
     }
   }
   fill("#e7eddb", y, 78);
-  text("Tổng tiền · " + items(state).length + " phần", 36, y + 26, font(21, true));
+  text("Tổng tiền · " + items(state).length + " phần", 36, y + 26, font(21));
   text(total(state), 744, y + 22, font(29, true), "#203e31", "right");
   return new Promise((resolve, reject) => {
     canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("Không tạo được ảnh bill.")), "image/png");
@@ -490,7 +503,8 @@ async function copyReceiptImage() {
   const state = order;
   if (!items(state).length) return;
   const shopName = activeShop()?.name ?? state.shopId;
-  const image = Promise.resolve().then(() => receiptImage(state, shopName));
+  const mode = billMode;
+  const image = Promise.resolve().then(() => document.fonts?.ready).then(() => receiptImage(state, shopName, mode));
   try {
     await navigator.clipboard.write([new ClipboardItem({ "image/png": image })]);
     notice("Đã sao chép ảnh bill. Bạn có thể dán vào nhóm chat.");
@@ -499,7 +513,7 @@ async function copyReceiptImage() {
       const imageUrl = URL.createObjectURL(await image);
       const download = element("a");
       download.href = imageUrl;
-      download.download = "bill-tram-nuoc.png";
+      download.download = mode === "shop" ? "bill-gui-quan.png" : "bill-chia-nhom.png";
       download.click();
       setTimeout(() => URL.revokeObjectURL(imageUrl), 30000);
       notice("Đã tải ảnh bill. Bạn có thể gửi tệp PNG vào nhóm chat.");
@@ -530,6 +544,7 @@ function showMenu(shop) {
   }
 }
 function showDrinks(shop) {
+  $("drinks").dataset.shop = shop?.id ?? "";
   $("menu-title").textContent = shop ? "Menu " + shop.name : "Menu xem trước";
   $("menu-promotion").textContent = shop?.promotion ?? "";
   $("menu-promotion").hidden = !shop?.promotion;
@@ -556,7 +571,9 @@ function showDrinks(shop) {
     add.onclick = () => addDrink(selectedDrink, shop.id, order.round);
     photoOrders.set(photo, () => ({ drink: selectedDrink, shopId: shop.id, round: order.round }));
     body.append(label, add);
-    card.append(photo, body);
+    const frame = element("div", undefined, "drink-photo-frame");
+    frame.append(photo);
+    card.append(frame, body);
     if (drink.variants?.length) {
       const sizes = element("select", undefined, "drink-size");
       sizes.setAttribute("aria-label", "Lựa chọn cho " + drink.name);
@@ -867,6 +884,12 @@ $("close-order").onclick = async () => {
   }, "Đã chốt đơn. Bạn có thể sao chép bill gửi quán.");
 };
 $("copy-bill").onclick = copyReceiptImage;
+for (const mode of ["group", "shop"]) {
+  $(mode + "-bill").onclick = () => {
+    billMode = mode;
+    renderReceipt(activeShop());
+  };
+}
 $("share").onclick = () => copy(url.href);
 $("prev").onclick = () => $("drinks").scrollBy({ left: -330, behavior: "smooth" });
 $("next").onclick = () => $("drinks").scrollBy({ left: 330, behavior: "smooth" });
