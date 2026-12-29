@@ -4,13 +4,22 @@ service cloud.firestore {
     match /drinkRooms/office {
       function validOrder() {
         let order = request.resource.data;
-        return order.keys().hasOnly(['shopId', 'round', 'capacity', 'closed', 'entries', 'discount'])
+        return order.keys().hasOnly(['shopId', 'round', 'capacity', 'closed', 'entries', 'discount', 'delivery'])
           && order.shopId is string && order.shopId.size() <= 80
           && order.round is string && order.round.size() <= 36
           && order.capacity is int && order.capacity >= 1 && order.capacity <= 40
           && order.closed is bool && order.entries is map
           && order.entries.size() <= order.capacity
-          && validDiscount(order.get('discount', null));
+          && validDiscount(order.get('discount', null))
+          && validDelivery(order.get('delivery', null));
+      }
+      function validDelivery(delivery) {
+        return delivery == null || (delivery is map
+          && delivery.keys().hasOnly(['address', 'phone', 'time'])
+          && delivery.address is string && delivery.address.size() <= 240
+          && delivery.phone is string && delivery.phone.size() <= 30
+          && delivery.time is string
+          && (delivery.time == '' || delivery.time.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')));
       }
       function validDiscount(discount) {
         return discount == null || (discount is map
@@ -26,9 +35,11 @@ service cloud.firestore {
         return (!before.closed && !after.closed)
           || (!before.closed && after.closed && before.entries.size() > 0
             && after.diff(before).affectedKeys().hasOnly(['closed']))
+          || (before.closed && after.closed && after.diff(before).affectedKeys().hasOnly(['delivery']))
           || (before.closed && !after.closed && before.round != after.round
             && before.shopId == after.shopId && before.capacity == after.capacity
             && after.get('discount', null) == null
+            && before.get('delivery', null) == after.get('delivery', null)
             && after.entries.size() == 0);
       }
       allow get: if request.auth != null;

@@ -350,6 +350,9 @@ const toppingLabel = item => itemToppings(item).map(topping => topping.name).joi
 const toppingKey = item => JSON.stringify(itemToppings(item).map(topping => [topping.id, topping.price]).sort());
 let billMode = "group";
 let shownDiscount;
+let shownDelivery;
+const deliveryFields = ["address", "phone", "time"];
+const deliveryKey = delivery => JSON.stringify(deliveryFields.map(field => delivery?.[field] ?? ""));
 const billTitles = { group: "Bill chia nhóm", shop: "Bill gửi quán" };
 const personKey = name => name.normalize("NFC").trim().replace(/\s+/g, " ").toLocaleLowerCase("vi");
 function receiptGroups(state, mode, linePrices) {
@@ -388,6 +391,7 @@ function renderReceipt(shop) {
   $("receipt-columns").hidden = !count;
   $("receipt-columns").dataset.mode = billMode;
   $("receipt-person-column").hidden = billMode !== "group";
+  $("delivery-details").hidden = billMode !== "shop";
   $("receipt-count").textContent = count + " phần";
   $("receipt-items").replaceChildren(...(count ? groups.map(group => {
     const section = element("section", undefined, group.heading ? "receipt-person" : "receipt-drink");
@@ -458,7 +462,7 @@ function updateDiscountInput() {
   input.max = kind === "percent" ? "100" : "1000000000";
 }
 
-async function receiptImage(state, shopName, mode, sharedPhoto) {
+async function receiptImage(state, shopName, mode, sharedPhoto, delivery = []) {
   const pricing = receiptPricing(state);
   const byPerson = mode === "group";
   const itemWidth = byPerson ? 350 : 460;
@@ -506,6 +510,11 @@ async function receiptImage(state, shopName, mode, sharedPhoto) {
       price: money.format(item.lineTotal),
     })),
   }));
+  const deliveryRows = delivery.map(([label, value]) => ({
+    label, lines: wrap(value, 526, font(19)),
+  }));
+  const deliveryHeight = deliveryRows.length
+    ? 53 + deliveryRows.reduce((sum, row) => sum + 7 + row.lines.length * 24, 0) : 0;
   let attachment;
   if (sharedPhoto) {
     const photo = new Image();
@@ -516,7 +525,7 @@ async function receiptImage(state, shopName, mode, sharedPhoto) {
     attachment = { photo, width: Math.round(photo.naturalWidth * scale),
       height: Math.round(photo.naturalHeight * scale), caption };
   }
-  canvas.height = 270 + groups.reduce((height, group) => height +
+  canvas.height = 270 + deliveryHeight + groups.reduce((height, group) => height +
     (group.name.length ? 18 + 24 * group.name.length : 1) +
     group.rows.reduce((sum, row) => sum + 18 + 25 * row.label.length + 21 * row.detail.length, 0), 0) +
     (attachment ? 76 + attachment.height + 24 * attachment.caption.length : 0);
@@ -537,12 +546,26 @@ async function receiptImage(state, shopName, mode, sharedPhoto) {
   text(billTitles[mode], 36, 52, "750 40px Fraunces, Georgia, serif", "#ffffff");
   text(shopName, 36, 109, font(23), "#ffffff");
   text(state.closed ? "ĐÃ CHỐT" : "ĐANG NHẬN MÓN", 744, 29, font(16, true), "#e0eacd", "right");
-  fill("#e7eddb", 150, 42);
-  text("Món", 36, 161, font(18, true));
-  text("SL", quantityX, 161, font(18, true), "#203e31", "center");
-  text("Thành tiền", priceX, 161, font(18, true), "#203e31", "right");
-  if (byPerson) text("Tổng theo người", 660, 161, font(18, true), "#203e31", "center");
-  let y = 192;
+  if (deliveryHeight) {
+    fill("#f6f8ef", 150, deliveryHeight);
+    text("Thông tin giao nước", 36, 165, font(22, true));
+    let deliveryY = 191;
+    for (const row of deliveryRows) {
+      text(row.label, 36, deliveryY, font(17, true), "#516456");
+      for (const line of row.lines) {
+        text(line, 216, deliveryY, font(19));
+        deliveryY += 24;
+      }
+      deliveryY += 7;
+    }
+  }
+  const columnTop = 150 + deliveryHeight;
+  fill("#e7eddb", columnTop, 42);
+  text("Món", 36, columnTop + 11, font(18, true));
+  text("SL", quantityX, columnTop + 11, font(18, true), "#203e31", "center");
+  text("Thành tiền", priceX, columnTop + 11, font(18, true), "#203e31", "right");
+  if (byPerson) text("Tổng theo người", 660, columnTop + 11, font(18, true), "#203e31", "center");
+  let y = columnTop + 42;
   for (const group of groups) {
     let firstPriceY;
     let lastPriceY;
@@ -600,7 +623,13 @@ async function copyReceiptImage(sharedPhoto) {
   if (!items(state).length) return;
   const shopName = activeShop()?.name ?? state.shopId;
   const mode = billMode;
-  const image = Promise.resolve().then(() => document.fonts?.ready).then(() => receiptImage(state, shopName, mode, sharedPhoto));
+  const delivery = mode === "shop" ? [
+    ["Địa chỉ nhận", $("delivery-address").value.trim()],
+    ["Số điện thoại", $("delivery-phone").value.trim()],
+    ["Giờ giao", $("delivery-time").value],
+  ].filter(([, value]) => value) : [];
+  const image = Promise.resolve().then(() => document.fonts?.ready)
+    .then(() => receiptImage(state, shopName, mode, sharedPhoto, delivery));
   try {
     await navigator.clipboard.write([new ClipboardItem({ "image/png": image })]);
     notice("Đã sao chép ảnh bill. Bạn có thể dán vào nhóm chat.");
@@ -694,6 +723,12 @@ function showDrinks(shop) {
 function render() {
   const shop = activeShop();
   const canWrite = Boolean(store && online && !busy);
+  const delivery = deliveryKey(order.delivery);
+  if (shownDelivery !== delivery) {
+    shownDelivery = delivery;
+    for (const field of deliveryFields) $("delivery-" + field).value = order.delivery?.[field] ?? "";
+  }
+  $("save-delivery").disabled = !canWrite || !order.shopId;
   const canAdd = canWrite && shop && !order.closed && items(order).length < order.capacity;
   showMenu(shop ?? shops.find(candidate => candidate.id === $("shop").value) ?? shops[0]);
   $("connection").textContent = demo ? "Chế độ thử" : online ? "Đã đồng bộ" : "Chưa đồng bộ";
@@ -970,6 +1005,19 @@ $("discount-type").onchange = async () => {
     shownDiscount = undefined;
     render();
   }
+};
+$("save-delivery").onclick = () => {
+  const delivery = Object.fromEntries(deliveryFields.map(field => [
+    field, $("delivery-" + field).value.trim(),
+  ]));
+  const expectedRound = order.round;
+  const expectedDelivery = deliveryKey(order.delivery);
+  return update(state => {
+    if (state.round !== expectedRound || !state.shopId || deliveryKey(state.delivery) !== expectedDelivery) {
+      throw new Error("Đơn hoặc thông tin giao vừa thay đổi. Hãy kiểm tra lại trước khi lưu.");
+    }
+    return { ...state, delivery: Object.values(delivery).some(Boolean) ? delivery : null };
+  }, "Đã lưu thông tin giao nước.");
 };
 $("discount-form").onsubmit = event => {
   event.preventDefault();

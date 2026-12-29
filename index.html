@@ -36,6 +36,19 @@
     <button id="group-bill" class="outline" type="button" aria-pressed="true">Chia nhóm</button>
     <button id="shop-bill" class="outline" type="button" aria-pressed="false">Gửi quán</button>
   </div>
+  <fieldset id="delivery-details" class="delivery-details" hidden>
+    <legend>Thông tin giao nước</legend>
+    <label class="delivery-address">Địa chỉ nhận nước
+      <textarea id="delivery-address" rows="2" maxlength="240" autocomplete="street-address" placeholder="Số nhà, đường, tòa nhà hoặc tầng"></textarea>
+    </label>
+    <label>Số điện thoại
+      <input id="delivery-phone" type="tel" maxlength="30" autocomplete="tel" placeholder="SĐT người nhận">
+    </label>
+    <label>Giờ giao
+      <input id="delivery-time" type="time">
+    </label>
+    <button id="save-delivery" class="outline delivery-save" type="button">Lưu thông tin giao</button>
+  </fieldset>
   <div id="receipt-columns" class="receipt-row receipt-columns" hidden><span>Món</span><span>SL</span><span>Thành tiền</span><span id="receipt-person-column" hidden>Tổng theo người</span></div>
   <div id="receipt-items"></div>
   <form id="discount-form" class="discount-form">

@@ -31,6 +31,10 @@ Với MY Coffee, bấm **Topping** trên ô món của bạn để thêm hoặc 
 
 Trong hóa đơn, chọn giảm giá theo **Số tiền (₫)** hoặc **Phần trăm (%)**, nhập mức giảm rồi bấm **Lưu**. Khoản giảm được chia đều theo số ly hoặc phần trong khay. Mức giảm tối đa bằng giá món. Phần dư được chia cho các món còn có thể nhận giảm. Cột **Thành tiền** hiện giá từng dòng món sau giảm. Chọn **Không giảm** để bỏ giảm giá ngay.
 
+## Thông tin giao nước
+
+Ở tab **Gửi quán**, bấm **Lưu thông tin giao** để đồng bộ địa chỉ, số điện thoại và giờ giao qua Firestore. Thông tin đã lưu được điền sẵn trên thiết bị khác và khi mở đơn mới. Người truy cập được web có thể xem thông tin này trong phòng chung.
+
 ## Ảnh chung
 
 Mọi người có thể xem và đăng ảnh kèm lời nhắn tối đa 240 ký tự, kể cả khi phòng đặt món đã đóng. Khu Ảnh chung luôn tải từ `drinkRooms/office/photos` trong Firestore và giữ ảnh qua các đơn. Có thể chọn tệp, bấm **Dán ảnh** hoặc dùng **Ctrl+V / ⌘V**. Web nhận JPG, PNG, WebP và AVIF tối đa 15 MB, rồi thu nhỏ thành JPEG trước khi lưu. Chế độ thử giữ tối đa 20 ảnh gần nhất trong trình duyệt.
