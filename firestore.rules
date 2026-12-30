@@ -50,14 +50,16 @@ service cloud.firestore {
       match /photos/{photoId} {
         function validPhoto() {
           let photo = request.resource.data;
-          return photo.keys().hasOnly(['image', 'message', 'createdAt'])
+          return photo.keys().hasOnly(['image', 'message', 'createdAt', 'uid'])
             && photo.image is string && photo.image.size() <= 180000
             && photo.image.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$')
             && photo.message is string && photo.message.size() <= 240
+            && photo.uid == request.auth.uid
             && photo.createdAt == request.time;
         }
         allow read: if request.auth != null;
         allow create: if request.auth != null && validPhoto();
+        allow delete: if request.auth != null;
       }
     }
   }

@@ -28,7 +28,10 @@
 <section class="order" aria-label="Đơn chung">
 <div class="tray-panel"><div class="section-head"><div><p class="kicker">ĐƠN CHUNG</p><h2>Khay của team</h2></div><form id="capacity-form"><label for="capacity">Số ô</label><input id="capacity" type="number" min="1" max="40" required><button id="save-capacity" class="outline">Lưu</button></form></div>
 <div class="name-field"><label for="person">Tên của bạn</label><input id="person" maxlength="40" placeholder="Nhập tên trước khi chọn món" autocomplete="nickname"><small>Kéo ảnh vào khay hoặc bấm + để đặt món.</small></div>
-<div id="tray" class="tray"></div></div>
+<div id="tray" class="tray-layout">
+  <section class="tray-zone"><h3>Khay nước</h3><div id="drink-tray" class="tray" data-tray-kind="drink"></div></section>
+  <section id="snack-tray-wrap" class="tray-zone" hidden><h3>Khay ăn vặt</h3><div id="snack-tray" class="tray snack-tray" data-tray-kind="snack"></div></section>
+</div></div>
 <aside class="receipt" aria-labelledby="receipt-title">
   <div class="receipt-head"><div><p class="kicker">HÓA ĐƠN</p><h2 id="receipt-title">Bill chia nhóm</h2></div><span id="receipt-status" class="receipt-status"></span></div>
   <p id="receipt-shop" class="receipt-shop"></p>

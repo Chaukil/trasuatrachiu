@@ -37,4 +37,6 @@ Trong hóa đơn, chọn giảm giá theo **Số tiền (₫)** hoặc **Phần 
 
 ## Ảnh chung
 
+Bất kỳ ai truy cập được khu **Ảnh chung** đều có thể bấm **Xóa ảnh**, kể cả với ảnh người khác đăng hoặc ảnh cũ. Web hỏi xác nhận trước khi xóa.
+
 Mọi người có thể xem và đăng ảnh kèm lời nhắn tối đa 240 ký tự, kể cả khi phòng đặt món đã đóng. Khu Ảnh chung luôn tải từ `drinkRooms/office/photos` trong Firestore và giữ ảnh qua các đơn. Có thể chọn tệp, bấm **Dán ảnh** hoặc dùng **Ctrl+V / ⌘V**. Web nhận JPG, PNG, WebP và AVIF tối đa 15 MB, rồi thu nhỏ thành JPEG trước khi lưu. Chế độ thử giữ tối đa 20 ảnh gần nhất trong trình duyệt.

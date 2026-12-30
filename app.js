@@ -326,7 +326,7 @@ async function connect(initial, receive, fail) {
   const [
     { initializeApp },
     { getAuth, signInAnonymously },
-    { getFirestore, doc, onSnapshot, runTransaction, collection, addDoc, query, orderBy, limit, serverTimestamp },
+    { getFirestore, doc, onSnapshot, runTransaction, collection, addDoc, deleteDoc, query, orderBy, limit, serverTimestamp },
   ] = await Promise.all([
     import("https://www.gstatic.com/firebasejs/12.7.0/firebase-app.js"),
     import("https://www.gstatic.com/firebasejs/12.7.0/firebase-auth.js"),
@@ -356,11 +356,14 @@ async function connect(initial, receive, fail) {
     userId: user.uid,
     watchPhotos(count, receivePhotos, photoError) {
       return onSnapshot(query(photoCollection, orderBy("createdAt", "desc"), limit(count)), snapshot => {
-        receivePhotos(snapshot.docs.map(photo => photo.data()));
+        receivePhotos(snapshot.docs.map(photo => ({ ...photo.data(), id: photo.id })));
       }, photoError);
     },
     postPhoto(photo) {
-      return addDoc(photoCollection, { ...photo, createdAt: serverTimestamp() });
+      return addDoc(photoCollection, { ...photo, uid: user.uid, createdAt: serverTimestamp() });
+    },
+    deletePhoto(id) {
+      return deleteDoc(doc(photoCollection, id));
     },
     update(change) {
       return runTransaction(db, async transaction => {
@@ -391,6 +394,7 @@ let displayedMenu;
 let category = "";
 const photoOrders = new WeakMap();
 let menuGesture;
+const trayArrivals = new Map();
 let noticeTimer;
 let slotNoticeTimer;
 let alertSlot;
@@ -797,6 +801,43 @@ function showDrinks(shop) {
   }));
   $("drinks").scrollLeft = 0;
 }
+const snackCategories = new Set(["Ăn vặt", "Trái cây ngâm", "Chè", "Chè ngon", "Tàu hũ", "Kem"]);
+const trayKind = drink => snackCategories.has(drink?.category) ? "snack" : "drink";
+function emptyTrayKind(index, capacity, hasSnacks) {
+  return hasSnacks && capacity > 1 && index >= capacity - Math.max(1, Math.floor(capacity / 4)) ? "snack" : "drink";
+}
+
+function trayDrinkImage(drink, category = drink.category) {
+  const id = drink.drinkId ?? drink.id;
+  if (id.startsWith("banh-trang")) {
+    return "./image/tray/" + (id.includes("cuon") ? "rice-rolls" : "rice-paper") + ".png";
+  }
+  if (id.startsWith("banh-flan")) return "./image/tray/flan.png";
+  const profiles = [
+    [/ngam|trai-cay-mix|sot-cham/, "jar"],
+    [/soda-blue/, "blue"],
+    [/matcha|thai-xanh.*sua|tra-sua-thai-xanh|com-non/, "matcha"],
+    [/rau-ma|kiwi|dua-luoi|bac-ha/, "green"],
+    [/cacao|socola|milo/, "cocoa"],
+    [/ca-phe-den|ca-phe-da$/, "coffee"],
+    [/ca-phe|bac-xiu|phindi/, "milk-coffee"],
+    [/khoai-mon|khoai-lang-tim|viet-quat/, "taro"],
+    [/sinh-to-dau|sua-dau|sua-chua.*dau-tay|tra-sua-huong-dau|sua-chua-dau-say/, "pink"],
+    [/dau-tam|dau-tay|tra-dau$|soda-dau|ep-dua-hau/, "berry"],
+    [/dua-nguyen-chat|nuoc-dua|^dua-(tac|hat|size|khuc-bach|topping)|^dua-nuoc-ly/, "coconut"],
+    [/cam-ep|^ep-|kem-bap|sinh-to-xoai/, "gold"],
+    [/truyen-thong|milk-tea|tra-sua|tran-chau|duong-den/, "boba"],
+  ];
+  const categoryProfile = {
+    "Sữa chua": "pink", "Sinh tố": "cream", "Sữa tươi": "cream", "Rau má / Dừa": "coconut",
+    "Chè": "dessert", "Chè ngon": "dessert", "Tàu hũ": "dessert", "Kem": "dessert", "Ăn vặt": "dessert",
+  };
+  const dessert = ["Chè", "Chè ngon", "Tàu hũ", "Kem", "Ăn vặt"].includes(category);
+  const profile = dessert ? "dessert"
+    : profiles.find(([pattern]) => pattern.test(id))?.[1] ?? categoryProfile[category] ?? "tea";
+  return "./image/tray/" + profile + ".png";
+}
+
 function render() {
   const shop = activeShop();
   const canWrite = Boolean(store && online && !busy);
@@ -833,20 +874,38 @@ function render() {
   $("copy-bill").disabled = !items(order).length;
   $("drinks").querySelectorAll(".add").forEach(button => { button.disabled = !canAdd; });
   $("drinks").classList.toggle("can-order", Boolean(canAdd));
-  const slots = Array.from({ length: order.capacity }, (_, index) => {
+  const hasSnacks = shop?.drinks.some(drink => trayKind(drink) === "snack") ?? false;
+  const slots = { drink: [], snack: [] };
+  for (let index = 0; index < order.capacity; index++) {
     const item = order.entries[index];
+    const currentDrink = item && shop?.drinks.find(drink => drink.id === item.drinkId);
+    const kind = item ? trayKind(currentDrink) : emptyTrayKind(index, order.capacity, hasSnacks);
     const slot = element("div", undefined, item ? "slot filled" : "slot");
     slot.dataset.slot = index;
+    slots[kind].push(slot);
+    const scene = element("div", undefined, "slot-scene");
+    const well = element("span", undefined, "slot-well");
+    scene.setAttribute("aria-hidden", "true");
+    scene.append(well);
+    slot.append(scene);
     if (!item) {
-      slot.append(element("span", "＋"), element("small", "Ô " + (index + 1)));
-      return slot;
+      slot.append(element("small", "Ô " + (index + 1), "slot-number"));
+      continue;
     }
-    const image = element("img");
-    const currentDrink = shop?.drinks.find(drink => drink.id === item.drinkId);
-    if (shop) image.src = currentDrink?.image ?? item.image;
+    const image = element("img", undefined, "slot-drink");
+    image.src = trayDrinkImage(item, currentDrink?.category);
     image.alt = "";
-    if (shop) slot.append(image);
-    slot.append(element("small", item.drinkName), element("strong", item.person));
+    image.draggable = false;
+    const arrival = trayArrivals.get(item.id);
+    if (arrival !== undefined) {
+      const elapsed = performance.now() - arrival;
+      if (elapsed < 400) {
+        image.classList.add("slot-drink-arriving");
+        image.style.animationDelay = -elapsed + "ms";
+      }
+    }
+    scene.append(image);
+    slot.append(element("small", item.drinkName, "slot-drink-name"), element("strong", item.person));
     if (item.note) slot.append(element("small", item.note, "slot-note-text"));
     if (itemToppings(item).length) slot.append(element("small", "+ " + toppingLabel(item), "slot-note-text"));
     if (item.uid === store?.userId && !order.closed) {
@@ -882,9 +941,14 @@ function render() {
       };
       slot.append(actions, remove);
     }
-    return slot;
-  });
-  $("tray").replaceChildren(...slots);
+  }
+  $("tray").dataset.split = String(hasSnacks);
+  $("snack-tray-wrap").hidden = !hasSnacks;
+  for (const kind of ["drink", "snack"]) {
+    $(kind + "-tray").replaceChildren(...(slots[kind].length ? slots[kind] : [
+      element("p", "Thả món vào đây", "tray-empty"),
+    ]));
+  }
   positionSlotAlert();
   renderReceipt(shop);
 }
@@ -955,8 +1019,11 @@ function addDrink(drink, shopId, round, index) {
     if (state.round !== round || state.shopId !== shopId || state.closed) {
       throw new Error("Đơn đã đổi quán hoặc đã chốt. Vui lòng xem lại menu.");
     }
-    const slot = index ?? Array.from({ length: state.capacity }, (_, position) => position)
-      .find(position => !state.entries[position]);
+    const hasSnacks = shops.find(shop => shop.id === shopId)?.drinks.some(menuItem => trayKind(menuItem) === "snack");
+    const blanks = Array.from({ length: state.capacity }, (_, position) => position)
+      .filter(position => !state.entries[position]);
+    const slot = index ?? blanks.find(position => emptyTrayKind(position, state.capacity, hasSnacks) === trayKind(drink))
+      ?? blanks[0];
     if (slot === undefined) throw new Error("Khay đã đầy.");
     if (slot >= state.capacity) throw new Error("Số ô trong khay vừa thay đổi. Hãy chọn ô trống khác.");
     if (state.entries[slot]) {
@@ -1184,11 +1251,15 @@ const drinkMenu = $("drinks");
 function trayTarget(x, y) {
   const target = document.elementFromPoint(x, y);
   if (!$("tray").contains(target)) return null;
-  return target.closest(".slot") ?? $("tray");
+  return target.closest(".slot") ?? target.closest("[data-tray-kind]");
 }
 function refreshDrinkDrag(gesture) {
   gesture.ghost.style.transform = "translate(" + gesture.x + "px, " + gesture.y + "px) translate(-50%, -50%)";
-  const target = trayTarget(gesture.x, gesture.y);
+  let target = trayTarget(gesture.x, gesture.y);
+  const kind = trayKind(gesture.selection.drink);
+  if (target && target.closest("[data-tray-kind]").dataset.trayKind !== kind) {
+    target = $(kind + "-tray");
+  }
   if (target !== gesture.target) {
     gesture.target?.classList.remove("over");
     target?.classList.add("over");
@@ -1232,7 +1303,7 @@ window.addEventListener("pointermove", event => {
       gesture.mode = "order";
       gesture.selection = photoOrders.get(gesture.photo)();
       gesture.ghost = element("img", undefined, "drink-ghost");
-      gesture.ghost.src = gesture.photo.currentSrc || gesture.photo.src;
+      gesture.ghost.src = trayDrinkImage(gesture.selection.drink);
       gesture.ghost.alt = "";
       document.body.append(gesture.ghost);
       scrollDuringDrinkDrag();
@@ -1258,7 +1329,9 @@ function finishMenuGesture(event, released) {
   const target = trayTarget(event.clientX, event.clientY);
   if (!target) return;
   const { drink, shopId, round } = gesture.selection;
-  addDrink(drink, shopId, round, target.dataset.slot === undefined ? undefined : Number(target.dataset.slot));
+  const sameTray = target.closest("[data-tray-kind]").dataset.trayKind === trayKind(drink);
+  const index = sameTray && target.dataset.slot !== undefined ? Number(target.dataset.slot) : undefined;
+  addDrink(drink, shopId, round, index);
 }
 window.addEventListener("pointerup", event => finishMenuGesture(event, true));
 window.addEventListener("pointercancel", event => finishMenuGesture(event, false));
@@ -1266,6 +1339,15 @@ drinkMenu.addEventListener("lostpointercapture", event => finishMenuGesture(even
 function receive(state, connected) {
   if (state.shopId !== order.shopId && shops.some(shop => shop.id === state.shopId)) {
     $("shop").value = state.shopId;
+  }
+  const now = performance.now();
+  for (const [id, time] of trayArrivals) {
+    if (state.round !== order.round || now - time >= 400) trayArrivals.delete(id);
+  }
+  if (state.round === order.round) {
+    for (const [slot, item] of Object.entries(state.entries)) {
+      if (order.entries[slot]?.id !== item.id) trayArrivals.set(item.id, now);
+    }
   }
   order = state;
   online = connected;
@@ -1301,6 +1383,36 @@ function renderPhotos(photos) {
     };
     card.append(open);
     if (photo.message) card.append(element("figcaption", photo.message));
+    if (photo.id || demo) {
+      const remove = element("button", "Xóa ảnh", "gallery-delete");
+      remove.type = "button";
+      remove.onclick = async () => {
+        if (!await confirmAction("Xóa ảnh chung?", "Ảnh và lời nhắn sẽ biến mất khỏi Ảnh chung.", "Xóa ảnh")) return;
+        remove.disabled = true;
+        try {
+          if (demo) {
+            await navigator.locks.request(demoPhotosKey, () => {
+              const photos = readDemoPhotos();
+              const index = photos.findIndex(saved => photo.id ? saved.id === photo.id
+                : !saved.id && saved.image === photo.image && saved.message === photo.message);
+              if (index >= 0) {
+                photos.splice(index, 1);
+                localStorage.setItem(demoPhotosKey, JSON.stringify(photos));
+              }
+            });
+            watchGallery();
+          } else {
+            await store.deletePhoto(photo.id);
+          }
+          notice("Đã xóa ảnh chung.");
+        } catch {
+          notice("Chưa xóa được ảnh. Hãy thử lại.", "error");
+        } finally {
+          remove.disabled = false;
+        }
+      };
+      card.append(remove);
+    }
     return card;
   }));
 }
@@ -1411,7 +1523,8 @@ $("photo-form").onsubmit = async event => {
     const photo = { image: await preparePhoto(file), message };
     if (demo) {
       await navigator.locks.request(demoPhotosKey, () => {
-        localStorage.setItem(demoPhotosKey, JSON.stringify([photo, ...readDemoPhotos()].slice(0, 20)));
+        const ownedPhoto = { ...photo, id: crypto.randomUUID(), uid: store.userId };
+        localStorage.setItem(demoPhotosKey, JSON.stringify([ownedPhoto, ...readDemoPhotos()].slice(0, 20)));
       });
       watchGallery();
     } else {
