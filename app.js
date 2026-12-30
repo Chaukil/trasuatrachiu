@@ -394,7 +394,6 @@ let displayedMenu;
 let category = "";
 const photoOrders = new WeakMap();
 let menuGesture;
-const trayArrivals = new Map();
 let noticeTimer;
 let slotNoticeTimer;
 let alertSlot;
@@ -803,39 +802,28 @@ function showDrinks(shop) {
 }
 const snackCategories = new Set(["Ăn vặt", "Trái cây ngâm", "Chè", "Chè ngon", "Tàu hũ", "Kem"]);
 const trayKind = drink => snackCategories.has(drink?.category) ? "snack" : "drink";
-function emptyTrayKind(index, capacity, hasSnacks) {
-  return hasSnacks && capacity > 1 && index >= capacity - Math.max(1, Math.floor(capacity / 4)) ? "snack" : "drink";
-}
-
-function trayDrinkImage(drink, category = drink.category) {
-  const id = drink.drinkId ?? drink.id;
-  if (id.startsWith("banh-trang")) {
-    return "./image/tray/" + (id.includes("cuon") ? "rice-rolls" : "rice-paper") + ".png";
+function allocateTraySlots(state, shop) {
+  const catalog = new Map((shop?.drinks ?? []).map(drink => [drink.id, drink]));
+  const hasSnacks = [...catalog.values()].some(drink => trayKind(drink) === "snack");
+  const kinds = [];
+  const blanks = [];
+  let occupiedSnacks = 0;
+  let occupiedDrinks = 0;
+  for (let index = 0; index < state.capacity; index++) {
+    const item = state.entries[index];
+    if (!item) {
+      blanks.push(index);
+      continue;
+    }
+    kinds[index] = trayKind(catalog.get(item.drinkId));
+    if (kinds[index] === "snack") occupiedSnacks++;
+    else occupiedDrinks++;
   }
-  if (id.startsWith("banh-flan")) return "./image/tray/flan.png";
-  const profiles = [
-    [/ngam|trai-cay-mix|sot-cham/, "jar"],
-    [/soda-blue/, "blue"],
-    [/matcha|thai-xanh.*sua|tra-sua-thai-xanh|com-non/, "matcha"],
-    [/rau-ma|kiwi|dua-luoi|bac-ha/, "green"],
-    [/cacao|socola|milo/, "cocoa"],
-    [/ca-phe-den|ca-phe-da$/, "coffee"],
-    [/ca-phe|bac-xiu|phindi/, "milk-coffee"],
-    [/khoai-mon|khoai-lang-tim|viet-quat/, "taro"],
-    [/sinh-to-dau|sua-dau|sua-chua.*dau-tay|tra-sua-huong-dau|sua-chua-dau-say/, "pink"],
-    [/dau-tam|dau-tay|tra-dau$|soda-dau|ep-dua-hau/, "berry"],
-    [/dua-nguyen-chat|nuoc-dua|^dua-(tac|hat|size|khuc-bach|topping)|^dua-nuoc-ly/, "coconut"],
-    [/cam-ep|^ep-|kem-bap|sinh-to-xoai/, "gold"],
-    [/truyen-thong|milk-tea|tra-sua|tran-chau|duong-den/, "boba"],
-  ];
-  const categoryProfile = {
-    "Sữa chua": "pink", "Sinh tố": "cream", "Sữa tươi": "cream", "Rau má / Dừa": "coconut",
-    "Chè": "dessert", "Chè ngon": "dessert", "Tàu hũ": "dessert", "Kem": "dessert", "Ăn vặt": "dessert",
-  };
-  const dessert = ["Chè", "Chè ngon", "Tàu hũ", "Kem", "Ăn vặt"].includes(category);
-  const profile = dessert ? "dessert"
-    : profiles.find(([pattern]) => pattern.test(id))?.[1] ?? categoryProfile[category] ?? "tea";
-  return "./image/tray/" + profile + ".png";
+  const preferredSnacks = hasSnacks && state.capacity > 1 ? Math.max(1, Math.floor(state.capacity / 4)) : 0;
+  const snackSlots = Math.min(state.capacity - occupiedDrinks, Math.max(occupiedSnacks, preferredSnacks));
+  const drinkBlanks = blanks.length - (snackSlots - occupiedSnacks);
+  blanks.forEach((index, position) => { kinds[index] = position < drinkBlanks ? "drink" : "snack"; });
+  return { hasSnacks, catalog, kinds, blanks };
 }
 
 function render() {
@@ -874,36 +862,27 @@ function render() {
   $("copy-bill").disabled = !items(order).length;
   $("drinks").querySelectorAll(".add").forEach(button => { button.disabled = !canAdd; });
   $("drinks").classList.toggle("can-order", Boolean(canAdd));
-  const hasSnacks = shop?.drinks.some(drink => trayKind(drink) === "snack") ?? false;
+  const { hasSnacks, catalog, kinds } = allocateTraySlots(order, shop);
   const slots = { drink: [], snack: [] };
   for (let index = 0; index < order.capacity; index++) {
     const item = order.entries[index];
-    const currentDrink = item && shop?.drinks.find(drink => drink.id === item.drinkId);
-    const kind = item ? trayKind(currentDrink) : emptyTrayKind(index, order.capacity, hasSnacks);
+    const currentDrink = item && catalog.get(item.drinkId);
+    const kind = kinds[index];
     const slot = element("div", undefined, item ? "slot filled" : "slot");
     slot.dataset.slot = index;
     slots[kind].push(slot);
     const scene = element("div", undefined, "slot-scene");
-    const well = element("span", undefined, "slot-well");
     scene.setAttribute("aria-hidden", "true");
-    scene.append(well);
     slot.append(scene);
     if (!item) {
+      scene.append(element("span", "+", "slot-well"));
       slot.append(element("small", "Ô " + (index + 1), "slot-number"));
       continue;
     }
     const image = element("img", undefined, "slot-drink");
-    image.src = trayDrinkImage(item, currentDrink?.category);
+    image.src = currentDrink?.image ?? item.image;
     image.alt = "";
     image.draggable = false;
-    const arrival = trayArrivals.get(item.id);
-    if (arrival !== undefined) {
-      const elapsed = performance.now() - arrival;
-      if (elapsed < 400) {
-        image.classList.add("slot-drink-arriving");
-        image.style.animationDelay = -elapsed + "ms";
-      }
-    }
     scene.append(image);
     slot.append(element("small", item.drinkName, "slot-drink-name"), element("strong", item.person));
     if (item.note) slot.append(element("small", item.note, "slot-note-text"));
@@ -1019,10 +998,8 @@ function addDrink(drink, shopId, round, index) {
     if (state.round !== round || state.shopId !== shopId || state.closed) {
       throw new Error("Đơn đã đổi quán hoặc đã chốt. Vui lòng xem lại menu.");
     }
-    const hasSnacks = shops.find(shop => shop.id === shopId)?.drinks.some(menuItem => trayKind(menuItem) === "snack");
-    const blanks = Array.from({ length: state.capacity }, (_, position) => position)
-      .filter(position => !state.entries[position]);
-    const slot = index ?? blanks.find(position => emptyTrayKind(position, state.capacity, hasSnacks) === trayKind(drink))
+    const { blanks, kinds } = allocateTraySlots(state, shops.find(shop => shop.id === shopId));
+    const slot = index ?? blanks.find(position => kinds[position] === trayKind(drink))
       ?? blanks[0];
     if (slot === undefined) throw new Error("Khay đã đầy.");
     if (slot >= state.capacity) throw new Error("Số ô trong khay vừa thay đổi. Hãy chọn ô trống khác.");
@@ -1303,7 +1280,7 @@ window.addEventListener("pointermove", event => {
       gesture.mode = "order";
       gesture.selection = photoOrders.get(gesture.photo)();
       gesture.ghost = element("img", undefined, "drink-ghost");
-      gesture.ghost.src = trayDrinkImage(gesture.selection.drink);
+      gesture.ghost.src = gesture.selection.drink.image;
       gesture.ghost.alt = "";
       document.body.append(gesture.ghost);
       scrollDuringDrinkDrag();
@@ -1339,15 +1316,6 @@ drinkMenu.addEventListener("lostpointercapture", event => finishMenuGesture(even
 function receive(state, connected) {
   if (state.shopId !== order.shopId && shops.some(shop => shop.id === state.shopId)) {
     $("shop").value = state.shopId;
-  }
-  const now = performance.now();
-  for (const [id, time] of trayArrivals) {
-    if (state.round !== order.round || now - time >= 400) trayArrivals.delete(id);
-  }
-  if (state.round === order.round) {
-    for (const [slot, item] of Object.entries(state.entries)) {
-      if (order.entries[slot]?.id !== item.id) trayArrivals.set(item.id, now);
-    }
   }
   order = state;
   online = connected;
