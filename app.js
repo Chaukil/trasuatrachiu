@@ -144,7 +144,7 @@ const myCoffeeToppings = [
   ["suong-sao", "Sương Sáo", 5],
   ["hat-sen", "Hạt Sen", 5],
   ["dao-mieng", "Đào Miếng", 5],
-].map(([id, name, price]) => ({ id, name, price: price * 1000 }));
+].map(([id, name, price]) => ({ id, name, price: price * 1000, image: "./image/my-coffee/" + id + ".jpg" }));
 
 // Giá Trà Sữa Ròm tính theo nghìn đồng. Đơn vị mặc định lấy theo nhóm món.
 const romMenu = [
@@ -204,6 +204,82 @@ const romMenu = [
   ]],
 ];
 
+const romMilkTea = [
+  ["tra-sua-truyen-thong", "Trà Sữa Truyền Thống", 23, 28, 33, 48],
+  ["tra-sua-thai-xanh", "Trà Sữa Thái Xanh", 23, 28, 33, 48],
+  ["tra-sua-socola", "Trà Sữa Socola", 28, 33, 38, 53],
+  ["tra-sua-socola-bac-ha", "Trà Sữa Socola Bạc Hà", null, 33],
+  ["tra-sua-khoai-mon", "Trà Sữa Khoai Môn", 28, 33, 38, 53],
+  ["tra-sua-huong-dau", "Trà Sữa Hương Dâu", 23, 28, 33, 48],
+  ["tra-sua-huong-viet-quat", "Trà Sữa Hương Việt Quất", 23, 28, 33, 48],
+  ["tra-sua-huong-bac-ha", "Trà Sữa Hương Bạc Hà", 23, 28, 33, 48],
+  ["tra-sua-huong-dua-luoi", "Trà Sữa Hương Dưa Lưới", 23, 28, 33, 48],
+  ["tra-sua-huong-kiwi", "Trà Sữa Hương Kiwi", 23, 28, 33, 48],
+  ["tra-sua-kem-trung-dua-nuong", "Trà Sữa Kem Trứng Dừa Nướng", 28, 33, 38, 53],
+  ["tra-sua-khoai-lang-tim", "Trà Sữa Khoai Lang Tím", 23, 28, 33, 48],
+  ["tra-sua-sot-mon-cot-truyen-thong", "Trà Sữa Sốt Khoai Môn Tươi (Cốt Truyền Thống)", 28, 33],
+  ["tra-sua-sot-mon-cot-khoai-mon", "Trà Sữa Sốt Khoai Môn Tươi (Cốt Khoai Môn)", 33, 38],
+  ["milo-dam", "Milo Dầm", null, 28],
+];
+
+const romMenuAdditions = [
+  ["Trà sữa full topping", "", [
+    ...romMilkTea.map(([id, name, ...prices]) => {
+      const sizes = ["Size M", "Size L", "Xô 700 ml", "Xô 1 lít"];
+      const variants = prices.flatMap((price, index) => price == null ? [] : [[sizes[index], price]]);
+      const [serving, price] = variants[0];
+      return [id, name, price, variants.length === 1 ? [] : variants, serving];
+    }),
+    ["tra-sua-gao-rang", "Trà Sữa Gạo Rang", 25, [
+      ["Size M", 25], ["Size L", 30], ["Ly vuông", 32], ["Xô 700 ml", 35], ["Xô 1 lít", 50],
+    ]],
+  ]],
+  ["Trà trái cây tươi", "Size L", [
+    ["tra-dau-tam", "Trà Dâu Tằm", 27],
+    ["tra-dau-tam-dac-rim", "Trà Dâu Tằm Đác Rim", 32],
+    ["tra-dau-tay", "Trà Dâu Tây", 32],
+    ["tra-dau-tay-dac-rim", "Trà Dâu Tây Đác Rim", 37],
+    ["tra-mang-cau", "Trà Mãng Cầu", 27],
+    ["tra-dau-thot-not", "Trà Dâu Thốt Nốt", 32],
+    ["cam-ep", "Cam Ép", 17],
+  ]],
+  ["Trà trái cây", "Size L", [
+    ["tra-dao", "Trà Đào", 22],
+    ["tra-vai", "Trà Vải", 22],
+    ["tra-chanh-thai-xanh", "Trà Chanh Thái Xanh", 22],
+    ["tra-chanh-thai-do", "Trà Chanh Thái Đỏ", 22],
+    ["da-me", "Đá Me", 17],
+    ["nuoc-dua", "Nước Dừa", 20],
+    ["rau-ma", "Rau Má", 12],
+    ["rau-ma-dau-xanh", "Rau Má Đậu Xanh", 17],
+    ["dua-nuoc-ly", "Dừa Nước Ly", 22],
+    ["dua-nuoc-dam-sua", "Dừa Nước Dầm Sữa", 22],
+    ["dua-tac", "Dừa Tắc", 25],
+  ]],
+  ["Trái cây ngâm", "", [
+    ["me-thai-ngam", "Me Thái Ngâm", 60, [["500 g", 60], ["1 kg", 110]]],
+    ["trai-cay-mix", "Trái Cây Mix", 55, [], "Hũ 500 g"],
+    ["ca-na-ngam", "Cà Na Ngâm", 35, [["500 g", 35], ["1 kg", 65]]],
+    ["coc-ngam", "Cóc Ngâm", 35, [["500 g", 35], ["1 kg", 60]]],
+    ["xoai-ngam", "Xoài Ngâm", 45, [["500 g", 45], ["1 kg", 80]]],
+    ["sot-cham-tom-kho", "Sốt Chấm Tôm Khô", 55, [], "Hũ 300 g"],
+  ]],
+  ["Trà", "", [
+    ["olong-kem-bap", "Olong Kem Bắp", 40],
+    ["tra-bi-dao-suong-sao-hat-chia", "Trà Bí Đao Sương Sáo Hạt Chia", 20, [], "Ly 900 ml"],
+    ["tra-tac", "Trà Tắc", 10, [], "Ly 700 ml"],
+    ["tra-chanh", "Trà Chanh", 10, [], "Ly 700 ml"],
+  ]],
+  ["Sinh tố", "", [
+    ["sinh-to-sau-rieng", "Sinh Tố Sầu Riêng", 40],
+    ["sinh-to-bo-sau-rieng", "Sinh Tố Bơ Sầu Riêng", 40],
+  ]],
+];
+
+const romFullTopping = { id: "full-topping", name: "Full Topping", price: 5000,
+  image: "./image/tra-sua-rom/tra-sua-truyen-thong.jpg" };
+const romFlan = { id: "banh-flan", name: "Bánh Flan", price: 5000, image: "./image/tra-sua-rom/banh-flan.jpg" };
+
 const shops = [
   {
     id: "tran-an",
@@ -236,11 +312,12 @@ const shops = [
   {
     id: "tra-sua-rom",
     name: "Trà Sữa Ròm",
-    promotion: "Ưu đãi theo menu: mua 10 ly, tặng 1 lon nước ngọt.",
-    drinks: romMenu.flatMap(([category, defaultServing, drinks]) => drinks.map(([id, name, price, variants = [], serving = defaultServing]) => ({
+    promotion: "Theo menu: mua 10 ly, tặng 1 lon nước ngọt. Đổi ly sang xô +5.000 ₫ theo quán.",
+    drinks: [...romMenu, ...romMenuAdditions].flatMap(([category, defaultServing, drinks]) => drinks.map(([id, name, price, variants = [], serving = defaultServing]) => ({
       id, name, category, price: price * 1000, image: "./image/tra-sua-rom/" + id + ".jpg",
       serving: variants.length ? "" : serving,
       variants: variants.map(([name, price]) => ({ name, price: price * 1000 })),
+      toppings: id === "tra-sua-gao-rang" ? [romFlan] : category === "Trà trái cây" ? [romFullTopping] : [],
     }))),
   },
 ];
@@ -779,13 +856,14 @@ function render() {
       note.setAttribute("aria-label", "Ghi chú cho " + item.drinkName);
       note.onclick = () => openNote(index, item);
       actions.append(note);
-      if (currentDrink && shop.toppings?.length) {
+      const toppings = currentDrink?.toppings ?? (currentDrink ? shop.toppings : undefined);
+      if (toppings?.length) {
         const count = itemToppings(item).length;
         const topping = element("button", count ? "Topping (" + count + ")" : "Topping",
           "outline slot-note" + (count ? " has-note" : ""));
         topping.disabled = !canWrite;
         topping.setAttribute("aria-label", "Topping cho " + item.drinkName);
-        topping.onclick = () => openToppings(index, item, shop.toppings);
+        topping.onclick = () => openToppings(index, item, toppings);
         actions.append(topping);
       }
       const remove = element("button", "×", "slot-remove");
@@ -960,7 +1038,7 @@ function openToppings(index, item, toppings) {
       updatePrice();
     };
     const image = element("img");
-    image.src = "./image/my-coffee/" + topping.id + ".jpg";
+    image.src = topping.image;
     image.alt = "";
     label.append(checkbox, image, element("span", topping.name), element("strong", money.format(topping.price)));
     return label;
